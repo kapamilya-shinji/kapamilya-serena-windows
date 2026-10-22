@@ -108,23 +108,44 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
-                string[] nvdaExes = new string[] { "C:\\Program Files (x86)\\NVDA\\nvda.exe", "C:\\Program Files\\NVDA\\nvda.exe" };
+                try
+                {
+                    using (RegistryKey accKey = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows NT\CurrentVersion\Accessibility", true))
+                    {
+                        if (accKey != null)
+                        {
+                            string cfg = accKey.GetValue("Configuration") as string;
+                            if (!string.IsNullOrEmpty(cfg) && cfg.IndexOf("nvda", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                string[] parts = cfg.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                                List<string> kept = new List<string>();
+                                foreach (string p in parts)
+                                {
+                                    if (p.IndexOf("nvda", StringComparison.OrdinalIgnoreCase) < 0) kept.Add(p);
+                                }
+                                accKey.SetValue("Configuration", string.Join(",", kept.ToArray()));
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                string[] nvdaExes = new string[] { "C:\\Program Files\\NVDA\\nvda.exe", "C:\\Program Files (x86)\\NVDA\\nvda.exe" };
                 foreach (string exe in nvdaExes)
                 {
                     if (File.Exists(exe))
                     {
                         try
                         {
-                            Process p = Process.Start(new ProcessStartInfo(exe, "-q --disable-addons")
-                            {
-                                CreateNoWindow = true,
-                                UseShellExecute = false
-                            });
-                            if (p != null) p.WaitForExit(1500);
+                            ProcessStartInfo psi = new ProcessStartInfo(exe, "-q");
+                            psi.UseShellExecute = true;
+                            psi.WorkingDirectory = Path.GetDirectoryName(exe);
+                            Process.Start(psi);
                         }
                         catch { }
                     }
                 }
+                Thread.Sleep(900);
                 foreach (string procName in new string[] { "nvda", "nvda_slave", "nvda_eoaProxy", "nvdaHelperRemoteLoader" })
                 {
                     foreach (Process proc in Process.GetProcessesByName(procName))
