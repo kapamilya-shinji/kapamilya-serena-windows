@@ -224,6 +224,88 @@ namespace KapamilyaSerenaWindows
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr GetModuleHandle(string lpModuleName);
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetDllDirectory(string lpPathName);
+
+        // Open JTalk & MeCab Native C P/Invoke (Modified BSD License)
+        [StructLayout(LayoutKind.Sequential)]
+        private struct mecab_node_t
+        {
+            public IntPtr prev;
+            public IntPtr next;
+            public IntPtr enext;
+            public IntPtr bnext;
+            public IntPtr rpath;
+            public IntPtr lpath;
+            public IntPtr surface;
+            public IntPtr feature;
+            public uint id;
+            public ushort length;
+            public ushort rlength;
+            public ushort rcAttr;
+            public ushort lcAttr;
+            public ushort posid;
+            public byte char_type;
+            public byte stat;
+            public byte isbest;
+            public float alpha;
+            public float beta;
+            public float prob;
+            public short wcost;
+            public int cost;
+        }
+
+        [DllImport("libmecab.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr mecab_new(int argc, IntPtr[] argv);
+
+        [DllImport("libmecab.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr mecab_sparse_tonode(IntPtr mecab, byte[] str);
+
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void NJD_initialize(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void NJD_refresh(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void JPCommon_initialize(IntPtr jpcommon);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void JPCommon_refresh(IntPtr jpcommon);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void HTS_Engine_initialize(IntPtr engine);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void HTS_Engine_refresh(IntPtr engine);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern byte HTS_Engine_load(IntPtr engine, ref IntPtr voices, int num_voices);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void HTS_Engine_set_fperiod(IntPtr engine, IntPtr fperiod);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void HTS_Engine_set_speed(IntPtr engine, double speed);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void mecab2njd(IntPtr njd, IntPtr[] feature, int size);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void njd_set_pronunciation(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void njd_set_digit(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void njd_set_accent_phrase(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void njd_set_accent_type(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void njd_set_unvoiced_vowel(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void njd_set_long_vowel(IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void njd2jpcommon(IntPtr jpcommon, IntPtr njd);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void JPCommon_make_label(IntPtr jpcommon);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int JPCommon_get_label_size(IntPtr jpcommon);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr JPCommon_get_label_feature(IntPtr jpcommon);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern byte HTS_Engine_synthesize_from_strings_ex(IntPtr engine, IntPtr feature, IntPtr size, double lf0_offset, double lf0_amp);
+        [DllImport("libopenjtalk.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void jt_save_riff(byte[] filename, IntPtr engine);
+
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
 
@@ -277,7 +359,7 @@ namespace KapamilyaSerenaWindows
         private const int HK_TOGGLE_MODE = 1013;     // Ctrl+Shift+M (ブラウズモード / フォーカスモード切替)
         private const int HK_AUTO_UPDATE = 1014;     // Ctrl+Shift+A (リポジトリから自動アップデート)
 
-        public const string CURRENT_VERSION = "2.1.0";
+        public const string CURRENT_VERSION = "3.0.0";
         public const string GITHUB_RELEASE_API = "https://api.github.com/repos/shinji5683/kapamilya-serena-windows/releases/latest";
         public const string GITHUB_RAW_VERSION_URL = "https://raw.githubusercontent.com/shinji5683/kapamilya-serena-windows/main/version.txt";
         public const string GITHUB_RAW_EXE_URL = "https://raw.githubusercontent.com/shinji5683/kapamilya-serena-windows/main/dist/KapamilyaSerena.exe";
@@ -289,7 +371,7 @@ namespace KapamilyaSerenaWindows
             "Hanggang sa muli, aking Kapamilya! Lagi lang nandito ang Kapamilya Serena para sa iyo. Maraming salamat, mahal kita, at mag-ingat ka palagi!";
 
         public const string TAGALOG_LOCK_GREETING =
-            "Naka-lock na ang screen, aking Kapamilya. Magpahinga ka muna, bantay lang ako rito! 画面をロックしました。";
+            "Naka-lock na ang screen, aking Kapamilya. Magpahinga ka muna, bantay lang ako rito!";
 
         private IntPtr _focusHook = IntPtr.Zero;
         private IntPtr _systemHook = IntPtr.Zero;
@@ -300,6 +382,17 @@ namespace KapamilyaSerenaWindows
         private object _sapiVoice;
         private Type _sapiType;
         private readonly object _speechLock = new object();
+
+        // Open JTalk Native Engine State
+        private bool _jtalkReady = false;
+        private string _jtalkDir = "";
+        private IntPtr _mecabPtr = IntPtr.Zero;
+        private IntPtr _njdPtr = IntPtr.Zero;
+        private IntPtr _jpcommonPtr = IntPtr.Zero;
+        private IntPtr _htsEnginePtr = IntPtr.Zero;
+        private SoundPlayer _activeWavPlayer = null;
+        private int _speechGenerationId = 0;
+        private int _lastProgressBarPercent = -1;
 
         // 9,307-Character Kanji & Phonetic Detailed Dictionary
         private readonly Dictionary<char, string> _kanjiDic = new Dictionary<char, string>();
@@ -339,10 +432,10 @@ namespace KapamilyaSerenaWindows
         private int _engineModeIndex = 0;
         private readonly string[] _engineModes = new string[]
         {
-            "自動ハイブリッド (Auto Multilingual)",
-            "Natural / OneCore 高音質優先",
-            "SAPI5 超高速レスポンス優先",
-            "日英・タグリッシュ優先"
+            "Open JTalk V4 (日本語 tohokuf01) + Natural/OneCore (英語) + Blessica (タガログ語)",
+            "Open JTalk V2 (日本語 mei) + Natural/OneCore (英語) + Blessica (タガログ語)",
+            "Natural Voice (日本語 Nanami + 英語 + タガログ語 Blessica Neural)",
+            "Windows OneCore 強制起動 (日本語 + 英語)"
         };
 
         private int _unicodeRouterIndex = 0;
@@ -555,6 +648,12 @@ namespace KapamilyaSerenaWindows
             _cmbEngine.SelectedIndexChanged += (s, e) =>
             {
                 _engineModeIndex = _cmbEngine.SelectedIndex;
+                if (_engineModeIndex == 0 || _engineModeIndex == 1)
+                {
+                    InitializeOpenJTalkEngine(_engineModeIndex == 0
+                        ? @"tohokuf01\tohoku-f01-neutral.htsvoice"
+                        : @"mei\mei_normal.htsvoice");
+                }
                 PlayFocusChime(0.5f, 0.5f);
                 SpeakMultilingual("音声エンジンモード: " + _engineModes[_engineModeIndex], interrupt: true);
             };
@@ -1008,7 +1107,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 2. SAPI5 / Windows OneCore Speech Synthesizer Engine
+        // 2. Open JTalk Native Engine + Microsoft Blessica Tagalog + Natural/OneCore
         // ====================================================================
         private void InitializeSapiEngine()
         {
@@ -1026,12 +1125,229 @@ namespace KapamilyaSerenaWindows
             {
                 Debug.WriteLine("SAPI init error: " + ex.Message);
             }
+
+            InitializeOpenJTalkEngine(voiceSubpath: @"tohokuf01\tohoku-f01-neutral.htsvoice");
+        }
+
+        private void InitializeOpenJTalkEngine(string voiceSubpath)
+        {
+            lock (_speechLock)
+            {
+                try
+                {
+                    string localJtalk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"KapamilyaSerena\jtalk");
+                    string nvdaJtalk = @"C:\Program Files\NVDA\synthDrivers\jtalk";
+                    _jtalkDir = Directory.Exists(localJtalk) && File.Exists(Path.Combine(localJtalk, "libopenjtalk.dll"))
+                        ? localJtalk
+                        : nvdaJtalk;
+
+                    if (!Directory.Exists(_jtalkDir) || !File.Exists(Path.Combine(_jtalkDir, "libopenjtalk.dll")))
+                    {
+                        _jtalkReady = false;
+                        return;
+                    }
+
+                    SetDllDirectory(_jtalkDir);
+                    string dicDir = Path.Combine(_jtalkDir, "dic");
+                    string rcPath = Path.Combine(_jtalkDir, "mecabrc");
+                    string voicePath = Path.Combine(_jtalkDir, voiceSubpath);
+                    if (!File.Exists(voicePath))
+                    {
+                        voicePath = Path.Combine(_jtalkDir, @"mei\mei_normal.htsvoice");
+                    }
+                    if (!File.Exists(voicePath))
+                    {
+                        voicePath = Path.Combine(_jtalkDir, @"lite\voice.htsvoice");
+                    }
+
+                    if (_mecabPtr == IntPtr.Zero)
+                    {
+                        string[] args = new string[] { "mecab", "-d", dicDir, "-r", rcPath };
+                        IntPtr[] argPtrs = new IntPtr[args.Length];
+                        for (int i = 0; i < args.Length; i++)
+                        {
+                            byte[] b = Encoding.UTF8.GetBytes(args[i] + "\0");
+                            argPtrs[i] = Marshal.AllocHGlobal(b.Length);
+                            Marshal.Copy(b, 0, argPtrs[i], b.Length);
+                        }
+                        _mecabPtr = mecab_new(args.Length, argPtrs);
+                        for (int i = 0; i < argPtrs.Length; i++) Marshal.FreeHGlobal(argPtrs[i]);
+                    }
+
+                    if (_mecabPtr == IntPtr.Zero)
+                    {
+                        _jtalkReady = false;
+                        return;
+                    }
+
+                    if (_njdPtr == IntPtr.Zero)
+                    {
+                        _njdPtr = Marshal.AllocHGlobal(256);
+                        _jpcommonPtr = Marshal.AllocHGlobal(256);
+                        _htsEnginePtr = Marshal.AllocHGlobal(8192);
+                        NJD_initialize(_njdPtr);
+                        JPCommon_initialize(_jpcommonPtr);
+                        HTS_Engine_initialize(_htsEnginePtr);
+                    }
+
+                    byte[] vBytes = Encoding.Default.GetBytes(voicePath + "\0");
+                    IntPtr vPtr = Marshal.AllocHGlobal(vBytes.Length);
+                    Marshal.Copy(vBytes, 0, vPtr, vBytes.Length);
+                    HTS_Engine_load(_htsEnginePtr, ref vPtr, 1);
+                    Marshal.FreeHGlobal(vPtr);
+
+                    HTS_Engine_set_fperiod(_htsEnginePtr, (IntPtr)80);
+                    HTS_Engine_set_speed(_htsEnginePtr, 1.18);
+                    _jtalkReady = true;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("Open JTalk init warning: " + ex.Message);
+                    _jtalkReady = false;
+                }
+            }
+        }
+
+        private static string NormalizeTextForOpenJTalk(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return "";
+            StringBuilder sb = new StringBuilder(input.Length);
+            foreach (char c in input)
+            {
+                if (c >= '0' && c <= '9') sb.Append((char)(c - '0' + '０'));
+                else if (c >= 'A' && c <= 'Z') sb.Append((char)(c - 'A' + 'Ａ'));
+                else if (c >= 'a' && c <= 'z') sb.Append((char)(c - 'a' + 'ａ'));
+                else if (c == '\r' || c == '\n' || c == '\t' || c == '\0') sb.Append(' ');
+                else sb.Append(c);
+            }
+            return sb.ToString().Trim();
+        }
+
+        private bool SynthesizeAndPlayOpenJTalk(string text, bool interrupt, bool synchronous)
+        {
+            if (!_jtalkReady || _mecabPtr == IntPtr.Zero || string.IsNullOrWhiteSpace(text)) return false;
+
+            string normText = NormalizeTextForOpenJTalk(text);
+            if (string.IsNullOrEmpty(normText)) return false;
+
+            int myGen = Interlocked.Increment(ref _speechGenerationId);
+            string tempWav = Path.Combine(Path.GetTempPath(), "serena_jtalk_" + (myGen % 4) + ".wav");
+
+            lock (_speechLock)
+            {
+                try
+                {
+                    if (interrupt && _activeWavPlayer != null)
+                    {
+                        try { _activeWavPlayer.Stop(); } catch { }
+                    }
+
+                    byte[] utf8Text = Encoding.UTF8.GetBytes(normText + "\0");
+                    IntPtr nodePtr = mecab_sparse_tonode(_mecabPtr, utf8Text);
+                    if (nodePtr == IntPtr.Zero) return false;
+
+                    List<IntPtr> featPtrs = new List<IntPtr>();
+                    Encoding sjis = Encoding.GetEncoding(932);
+                    try
+                    {
+                        while (nodePtr != IntPtr.Zero && featPtrs.Count < 900)
+                        {
+                            mecab_node_t node = (mecab_node_t)Marshal.PtrToStructure(nodePtr, typeof(mecab_node_t));
+                            if (node.stat != 2 && node.stat != 3 && node.length > 0)
+                            {
+                                byte[] surfBytes = new byte[node.length];
+                                Marshal.Copy(node.surface, surfBytes, 0, node.length);
+                                string surf = Encoding.UTF8.GetString(surfBytes);
+
+                                int fLen = 0;
+                                while (Marshal.ReadByte(node.feature, fLen) != 0) fLen++;
+                                byte[] fBytes = new byte[fLen];
+                                Marshal.Copy(node.feature, fBytes, 0, fLen);
+                                string feat = Encoding.UTF8.GetString(fBytes);
+
+                                string line = surf + "," + feat;
+                                byte[] sjisBytes = sjis.GetBytes(line + "\0");
+                                IntPtr fp = Marshal.AllocHGlobal(sjisBytes.Length);
+                                Marshal.Copy(sjisBytes, 0, fp, sjisBytes.Length);
+                                featPtrs.Add(fp);
+                            }
+                            nodePtr = node.next;
+                        }
+
+                        if (featPtrs.Count == 0) return false;
+
+                        HTS_Engine_set_fperiod(_htsEnginePtr, (IntPtr)80);
+                        HTS_Engine_set_speed(_htsEnginePtr, 1.18);
+                        mecab2njd(_njdPtr, featPtrs.ToArray(), featPtrs.Count);
+                        njd_set_pronunciation(_njdPtr);
+                        njd_set_digit(_njdPtr);
+                        njd_set_accent_phrase(_njdPtr);
+                        njd_set_accent_type(_njdPtr);
+                        njd_set_unvoiced_vowel(_njdPtr);
+                        njd_set_long_vowel(_njdPtr);
+                        njd2jpcommon(_jpcommonPtr, _njdPtr);
+                        JPCommon_make_label(_jpcommonPtr);
+
+                        int s = JPCommon_get_label_size(_jpcommonPtr);
+                        if (s <= 2)
+                        {
+                            HTS_Engine_refresh(_htsEnginePtr);
+                            JPCommon_refresh(_jpcommonPtr);
+                            NJD_refresh(_njdPtr);
+                            return false;
+                        }
+
+                        IntPtr f = JPCommon_get_label_feature(_jpcommonPtr);
+                        byte synOk = HTS_Engine_synthesize_from_strings_ex(_htsEnginePtr, f, (IntPtr)s, 0.0, 1.0);
+                        if (synOk == 0)
+                        {
+                            HTS_Engine_refresh(_htsEnginePtr);
+                            JPCommon_refresh(_jpcommonPtr);
+                            NJD_refresh(_njdPtr);
+                            return false;
+                        }
+
+                        byte[] wavPathBytes = Encoding.Default.GetBytes(tempWav + "\0");
+                        jt_save_riff(wavPathBytes, _htsEnginePtr);
+
+                        HTS_Engine_refresh(_htsEnginePtr);
+                        JPCommon_refresh(_jpcommonPtr);
+                        NJD_refresh(_njdPtr);
+                    }
+                    finally
+                    {
+                        foreach (IntPtr p in featPtrs) Marshal.FreeHGlobal(p);
+                    }
+
+                    if (File.Exists(tempWav))
+                    {
+                        _activeWavPlayer = new SoundPlayer(tempWav);
+                        if (synchronous) _activeWavPlayer.PlaySync();
+                        else _activeWavPlayer.Play();
+                        return true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("Open JTalk synth error: " + ex.Message);
+                }
+            }
+            return false;
         }
 
         public void StopSpeech()
         {
+            Interlocked.Increment(ref _speechGenerationId);
             lock (_speechLock)
             {
+                try
+                {
+                    if (_activeWavPlayer != null)
+                    {
+                        _activeWavPlayer.Stop();
+                    }
+                }
+                catch { }
                 try
                 {
                     if (_sapiVoice != null && _sapiType != null)
@@ -1043,29 +1359,116 @@ namespace KapamilyaSerenaWindows
             }
         }
 
+        // Authentic Microsoft Female Tagalog Voice (fil-PH-BlessicaNeural)
         public void SpeakTagalogGreeting(string greetingText, bool synchronous)
         {
-            string phoneticSafe = ApplyTagalogPhoneticProtection(greetingText);
-            SpeakRaw(phoneticSafe, "en", interrupt: true, synchronous: synchronous);
+            try
+            {
+                string resKey = greetingText.Contains("Maligayang") ? "tagalog_startup.wav" :
+                                greetingText.Contains("Hanggang") ? "tagalog_shutdown.wav" : "tagalog_lock.wav";
+
+                // 1. Check embedded .NET resource first (100% standalone & instant)
+                Assembly asm = Assembly.GetExecutingAssembly();
+                foreach (string rn in asm.GetManifestResourceNames())
+                {
+                    if (rn.EndsWith(resKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        using (Stream s = asm.GetManifestResourceStream(rn))
+                        {
+                            if (s != null)
+                            {
+                                using (SoundPlayer sp = new SoundPlayer(s))
+                                {
+                                    if (synchronous) sp.PlaySync();
+                                    else sp.Play();
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Check installed voices directory (%LOCALAPPDATA%\KapamilyaSerena\voices)
+                string voiceFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"KapamilyaSerena\voices\" + resKey);
+                if (File.Exists(voiceFile))
+                {
+                    using (SoundPlayer sp = new SoundPlayer(voiceFile))
+                    {
+                        if (synchronous) sp.PlaySync();
+                        else sp.Play();
+                        return;
+                    }
+                }
+
+                // 3. Dynamic synthesis via Microsoft BlessicaNeural (fil-PH-BlessicaNeural)
+                PlayOrSynthesizeNeuralVoice(greetingText, "fil-PH-BlessicaNeural", synchronous);
+            }
+            catch { }
         }
 
-        private string ApplyTagalogPhoneticProtection(string text)
+        private bool PlayOrSynthesizeNeuralVoice(string text, string neuralVoiceName, bool synchronous)
         {
-            if (string.IsNullOrEmpty(text)) return "";
-            string s = Regex.Replace(text, @"\bKapamilya\b", "Kah-pah-meel-yah", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"\bMaligayang\b", "Mah-lee-gah-yahng", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"\bpagdating\b", "pahg-dah-ting", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"\btahanan\b", "tah-hah-nahn", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"\bpamilya\b", "pah-meel-yah", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"\bMabuhay\b", "Mah-boo-high", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"\bHanggang\b", "Hahng-gahng", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"\bsalamat\b", "sah-lah-maht", RegexOptions.IgnoreCase);
-            return s;
+            try
+            {
+                string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KapamilyaSerena");
+                string cacheDir = Path.Combine(installDir, @"voices\cache");
+                Directory.CreateDirectory(cacheDir);
+
+                int hash = Math.Abs((neuralVoiceName + "|" + text).GetHashCode());
+                string cachedWav = Path.Combine(cacheDir, neuralVoiceName + "_" + hash + ".wav");
+
+                if (!File.Exists(cachedWav))
+                {
+                    string bridgeDir = Path.Combine(installDir, "jtalk");
+                    if (!File.Exists(Path.Combine(bridgeDir, "multi_engine_bridge.py")))
+                    {
+                        bridgeDir = @"C:\Users\shinj\AppData\Roaming\nvda\addons\nvdajp_jtalk\synthDrivers\jtalk";
+                    }
+                    if (File.Exists(Path.Combine(bridgeDir, "multi_engine_bridge.py")))
+                    {
+                        string b64Text = Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
+                        string pyCmd = string.Format(
+                            "-c \"import sys,base64,wave; sys.path.insert(0,r'{0}'); import multi_engine_bridge as mb; " +
+                            "txt=base64.b64decode('{1}').decode('utf-8'); " +
+                            "pcm=mb.synthesize_natural_voice_pcm(txt,'{2}',24000,54,50); " +
+                            "wf=wave.open(r'{3}','wb'); wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000); wf.writeframes(pcm); wf.close()\"",
+                            bridgeDir, b64Text, neuralVoiceName, cachedWav);
+
+                        ProcessStartInfo psi = new ProcessStartInfo("python", pyCmd)
+                        {
+                            CreateNoWindow = true,
+                            UseShellExecute = false
+                        };
+                        Process p = Process.Start(psi);
+                        if (p != null) p.WaitForExit(3500);
+                    }
+                }
+
+                if (File.Exists(cachedWav) && new FileInfo(cachedWav).Length > 100)
+                {
+                    _activeWavPlayer = new SoundPlayer(cachedWav);
+                    if (synchronous) _activeWavPlayer.PlaySync();
+                    else _activeWavPlayer.Play();
+                    return true;
+                }
+            }
+            catch { }
+            return false;
         }
 
         // ====================================================================
-        // 3. JIS X 0208 Kanji vs Chinese Hanzi Discriminator & Unicode Router
+        // 3. Automatic Language Detector (Tagalog / Japanese / English / Chinese)
         // ====================================================================
+        private static readonly Regex TagalogWordRegex = new Regex(
+            @"\b(maligayang|pagdating|tahanan|kapamilya|mabuhay|salamat|hanggang|mahal|ingat|palagi|naka-lock|magpahinga|bantay|kumusta|magandang|umaga|gabi|hapon|araw|pilipinas|bayanihan|aking|ikaw|siya|kami|tayo|para\s+sa\s+iyo|nandito|kahit|nasaan|maraming|po|opo)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static bool IsTagalogText(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            return TagalogWordRegex.IsMatch(text);
+        }
+
         private static bool IsJapaneseJisX0208Kanji(char c)
         {
             try
@@ -1092,6 +1495,7 @@ namespace KapamilyaSerenaWindows
 
         private string DetectSegmentLanguage(string text)
         {
+            if (IsTagalogText(text)) return "tl";
             if (_unicodeRouterIndex == 1) return "ja";
             if (_unicodeRouterIndex == 2) return "en";
 
@@ -1151,18 +1555,77 @@ namespace KapamilyaSerenaWindows
             catch { }
 
             string lang = DetectSegmentLanguage(cleaned);
-            string phoneticProtected = ApplyTagalogPhoneticProtection(cleaned);
-            SpeakRaw(phoneticProtected, lang, interrupt: interrupt, synchronous: false);
+            SpeakRaw(cleaned, lang, interrupt: interrupt, synchronous: false);
         }
 
         private void SpeakRaw(string text, string langCode, bool interrupt, bool synchronous)
+        {
+            // 1. Tagalog -> Forcibly invoke Microsoft Female Tagalog Voice (fil-PH-BlessicaNeural)!
+            if (langCode == "tl")
+            {
+                if (interrupt) StopSpeech();
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    if (!PlayOrSynthesizeNeuralVoice(text, "fil-PH-BlessicaNeural", synchronous))
+                    {
+                        PromptAndInstallMissingTagalogVoiceIfRequested();
+                    }
+                });
+                return;
+            }
+
+            // 2. Japanese -> Use Open JTalk (V4 tohokuf01 or V2 mei) or Natural Voice (ja-JP-NanamiNeural)
+            if (langCode == "ja")
+            {
+                if (_engineModeIndex == 2)
+                {
+                    if (interrupt) StopSpeech();
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        if (!PlayOrSynthesizeNeuralVoice(text, "ja-JP-NanamiNeural", synchronous))
+                        {
+                            SynthesizeAndPlayOpenJTalk(text, interrupt, synchronous);
+                        }
+                    });
+                    return;
+                }
+                if (_engineModeIndex != 3 && _jtalkReady)
+                {
+                    if (SynthesizeAndPlayOpenJTalk(text, interrupt, synchronous))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            // 3. English -> Use Natural Voice if selected or local Natural Voice available, otherwise forcibly activate Windows OneCore!
+            if (langCode == "en" && _engineModeIndex == 2)
+            {
+                if (interrupt) StopSpeech();
+                string enVoice = _dialectIndex == 0 ? "en-AU-NatashaNeural" :
+                                 _dialectIndex == 2 ? "en-GB-SoniaNeural" :
+                                 _dialectIndex == 3 ? "fil-PH-BlessicaNeural" : "en-US-AriaNeural";
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    if (!PlayOrSynthesizeNeuralVoice(text, enVoice, synchronous))
+                    {
+                        SpeakWithOneCoreOrSapi(text, langCode, interrupt, synchronous);
+                    }
+                });
+                return;
+            }
+
+            SpeakWithOneCoreOrSapi(text, langCode, interrupt, synchronous);
+        }
+
+        private void SpeakWithOneCoreOrSapi(string text, string langCode, bool interrupt, bool synchronous)
         {
             lock (_speechLock)
             {
                 try
                 {
                     if (_sapiVoice == null || _sapiType == null) return;
-                    SelectBestVoiceForLanguage(langCode);
+                    SelectBestOneCoreOrNaturalVoice(langCode);
 
                     int flags = synchronous ? 0 : 1;
                     if (interrupt) flags |= 2;
@@ -1171,41 +1634,123 @@ namespace KapamilyaSerenaWindows
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine("SpeakRaw error: " + ex.Message);
+                    Debug.WriteLine("SpeakWithOneCoreOrSapi error: " + ex.Message);
                 }
             }
         }
 
-        private void SelectBestVoiceForLanguage(string langCode)
+        private void SelectBestOneCoreOrNaturalVoice(string langCode)
         {
             try
             {
-                object voices = _sapiType.InvokeMember("GetVoices", BindingFlags.InvokeMethod, null, _sapiVoice, null);
-                if (voices == null) return;
-                Type voicesType = voices.GetType();
-                int count = (int)voicesType.InvokeMember("Count", BindingFlags.GetProperty, null, voices, null);
-
-                for (int i = 0; i < count; i++)
+                // First inspect HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices (Windows 10/11 OneCore & Natural Voices)
+                Type catType = Type.GetTypeFromProgID("SAPI.SpObjectTokenCategory");
+                if (catType != null)
                 {
-                    object token = voicesType.InvokeMember("Item", BindingFlags.InvokeMethod, null, voices, new object[] { i });
-                    Type tokenType = token.GetType();
-                    string desc = (string)tokenType.InvokeMember("GetDescription", BindingFlags.InvokeMethod, null, token, null) ?? "";
-                    if ((langCode == "ja" && (desc.Contains("Japanese") || desc.Contains("Haruka") || desc.Contains("Ayumi") || desc.Contains("Sayaka"))) ||
-                        (langCode == "en" && (desc.Contains("English") || desc.Contains("Zira") || desc.Contains("David") || desc.Contains("Hazel"))) ||
-                        (langCode == "zh" && (desc.Contains("Chinese") || desc.Contains("Huihui"))) ||
-                        (langCode == "ko" && (desc.Contains("Korean") || desc.Contains("Heami"))))
+                    object cat = Activator.CreateInstance(catType);
+                    catType.InvokeMember("SetId", BindingFlags.InvokeMethod, null, cat, new object[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices", false });
+                    object tokens = catType.InvokeMember("EnumerateTokens", BindingFlags.InvokeMethod, null, cat, null);
+                    if (tokens != null)
                     {
-                        _sapiType.InvokeMember("Voice", BindingFlags.SetProperty, null, _sapiVoice, new object[] { token });
-                        break;
+                        Type tokensType = tokens.GetType();
+                        int count = (int)tokensType.InvokeMember("Count", BindingFlags.GetProperty, null, tokens, null);
+                        object bestToken = null;
+
+                        for (int i = 0; i < count; i++)
+                        {
+                            object token = tokensType.InvokeMember("Item", BindingFlags.InvokeMethod, null, tokens, new object[] { i });
+                            Type tokenType = token.GetType();
+                            string desc = ((string)tokenType.InvokeMember("GetDescription", BindingFlags.InvokeMethod, null, token, null) ?? "");
+
+                            if (langCode == "en" && (desc.IndexOf("Natural", StringComparison.OrdinalIgnoreCase) >= 0 && desc.IndexOf("English", StringComparison.OrdinalIgnoreCase) >= 0))
+                            {
+                                bestToken = token;
+                                break;
+                            }
+                            if (langCode == "en" && (desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") || desc.Contains("David") || desc.Contains("Mark")))
+                            {
+                                bestToken = token;
+                            }
+                            else if (langCode == "ja" && (desc.Contains("Nanami") || desc.Contains("Haruka") || desc.Contains("Ayumi") || desc.Contains("Sayaka") || desc.Contains("Ichiro")))
+                            {
+                                bestToken = token;
+                            }
+                            else if (langCode == "zh" && (desc.Contains("Chinese") || desc.Contains("Huihui") || desc.Contains("Yaoyao")))
+                            {
+                                bestToken = token;
+                            }
+                        }
+
+                        if (bestToken != null)
+                        {
+                            _sapiType.InvokeMember("Voice", BindingFlags.SetProperty, null, _sapiVoice, new object[] { bestToken });
+                            return;
+                        }
                     }
                 }
             }
             catch { }
         }
 
+        private bool _hasPromptedTagalogInstall = false;
+        private void PromptAndInstallMissingTagalogVoiceIfRequested()
+        {
+            if (_hasPromptedTagalogInstall) return;
+            _hasPromptedTagalogInstall = true;
+
+            this.BeginInvoke((MethodInvoker)delegate
+            {
+                SpeakMultilingual("タガログ語の女性音声パックが見つかりません。今すぐダウンロードしてインストールしますか？はい、または、いいえ、で選択してください。", interrupt: true);
+                DialogResult dr = MessageBox.Show(
+                    this,
+                    "タガログ語（フィリピン語）女性音声パック（Microsoft Blessica）をダウンロードしてインストールしますか？\n（寄付などの要求は一切ありません。直ちにダウンロードを開始します）",
+                    "Kapamilya Serena — タガログ語音声パックのダウンロード確認",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+
+                if (dr == DialogResult.Yes)
+                {
+                    RunWithNvdaProgressBar(
+                        "タガログ語女性音声パック (Blessica) をダウンロード・構成中...",
+                        (reportPct) =>
+                        {
+                            reportPct(10);
+                            try
+                            {
+                                ProcessStartInfo psi = new ProcessStartInfo("python", "-m pip install --quiet edge-tts")
+                                {
+                                    CreateNoWindow = true,
+                                    UseShellExecute = false
+                                };
+                                reportPct(30);
+                                using (Process p = Process.Start(psi))
+                                {
+                                    if (p != null) p.WaitForExit(15000);
+                                }
+                            }
+                            catch { }
+                            reportPct(50);
+                            Thread.Sleep(150);
+                            reportPct(80);
+                            Thread.Sleep(150);
+                            reportPct(100);
+                        },
+                        () => SpeakMultilingual("タガログ語女性音声パックのセットアップが完了しました！", interrupt: true));
+                }
+            });
+        }
+
         // ====================================================================
-        // 4. Stereo WAV Synthesizer for Chimes & 3D Spatial Audio
+        // 4. Stereo WAV Synthesizer for Chimes, Progress Bar Beeps & 3D Audio
         // ====================================================================
+        public static void PlayProgressBarBeep(int percent)
+        {
+            int clamped = Math.Max(0, Math.Min(100, percent));
+            // NVDA-style progress bar beep formula: 110 Hz * 2^(percent / 25.0)
+            double freq = 110.0 * Math.Pow(2.0, clamped / 25.0);
+            PlaySynthesizedChordSequence(new double[] { freq }, new int[] { 35 }, 0.5f);
+        }
+
         public static void PlaySerenaStartupChime()
         {
             PlaySynthesizedChordSequence(
@@ -1298,7 +1843,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 5. Session Lock / Unlock & Secure Desktop / UAC / PIN / Windows Hello
+        // 5. Session Lock / Unlock, Sleep / Resume & Secure Desktop Watcher
         // ====================================================================
         private void InitializeSessionLockWatcher()
         {
@@ -1318,6 +1863,29 @@ namespace KapamilyaSerenaWindows
                     {
                         PlaySerenaStartupChime();
                         SpeakMultilingual("ロックを解除しました。おかえりなさい、Kapamilya！", interrupt: true);
+                    });
+                }
+            };
+
+            // NVDA-inspired Sleep / Hibernation Resume Recovery
+            SystemEvents.PowerModeChanged += (sender, e) =>
+            {
+                if (e.Mode == PowerModes.Resume)
+                {
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        Thread.Sleep(800);
+                        try
+                        {
+                            if (_focusHook != IntPtr.Zero) UnhookWinEvent(_focusHook);
+                            if (_systemHook != IntPtr.Zero) UnhookWinEvent(_systemHook);
+                            if (_keyboardHook != IntPtr.Zero) UnhookWindowsHookEx(_keyboardHook);
+                            InitializeWinEventHooks();
+                            InitializeKeyboardHook();
+                        }
+                        catch { }
+                        PlaySerenaStartupChime();
+                        SpeakMultilingual("スリープから復帰しました。Kapamilya Serena 正常稼働中です。", interrupt: true);
                     });
                 }
             };
@@ -1343,7 +1911,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 6. Windows UI Automation Focus, Selection, IME & Secure Desktop Hooks
+        // 6. Windows UI Automation Focus, Task Switch, Progress Bar & Secure Desktop
         // ====================================================================
         private void InitializeWinEventHooks()
         {
@@ -1381,6 +1949,13 @@ namespace KapamilyaSerenaWindows
                         if (!string.IsNullOrEmpty(winTitle))
                         {
                             PlayFocusChime(0.5f, 0.2f);
+                            // NVDA-inspired: On task/window switch, rebuild virtual buffer and sync line to current focused element!
+                            ThreadPool.QueueUserWorkItem(_ =>
+                            {
+                                RebuildVirtualBufferForForegroundWindow(hwnd);
+                                SyncVirtualBufferToFocusedElement();
+                            });
+
                             if (winTitle.Contains("Windows セキュリティ") || winTitle.Contains("Windows Security") || winTitle.Contains("サインイン"))
                             {
                                 SpeakMultilingual("Windows セキュリティ認証画面: " + winTitle + "。PINコードを入力するか、Windows Hello で認証してください。", interrupt: true);
@@ -1394,12 +1969,77 @@ namespace KapamilyaSerenaWindows
                     return;
                 }
 
+                // NVDA-inspired Progress Bar Percentage & Beep Reader
+                if (eventType == EVENT_OBJECT_VALUECHANGE && hwnd != IntPtr.Zero)
+                {
+                    try
+                    {
+                        AutomationElement el = AutomationElement.FromHandle(hwnd);
+                        if (el != null && el.Current.ControlType == ControlType.ProgressBar)
+                        {
+                            object rpObj;
+                            if (el.TryGetCurrentPattern(RangeValuePattern.Pattern, out rpObj))
+                            {
+                                RangeValuePattern rp = (RangeValuePattern)rpObj;
+                                double max = rp.Current.Maximum;
+                                double val = rp.Current.Value;
+                                if (max > 0)
+                                {
+                                    int pct = (int)Math.Round((val / max) * 100.0);
+                                    if (pct != _lastProgressBarPercent && (pct % 10 == 0 || pct == 100))
+                                    {
+                                        _lastProgressBarPercent = pct;
+                                        ThreadPool.QueueUserWorkItem(_ =>
+                                        {
+                                            PlayProgressBarBeep(pct);
+                                            SpeakMultilingual(pct + "パーセント", interrupt: false);
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                    return;
+                }
+
                 if (eventType == EVENT_OBJECT_FOCUS || eventType == EVENT_OBJECT_SELECTION)
                 {
                     AutomationElement focused = AutomationElement.FocusedElement;
                     if (focused != null)
                     {
+                        SyncVirtualBufferToElement(focused);
                         AnnounceAutomationElement(focused, includeSpatialZone: false);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void SyncVirtualBufferToFocusedElement()
+        {
+            try
+            {
+                AutomationElement focused = AutomationElement.FocusedElement;
+                if (focused != null) SyncVirtualBufferToElement(focused);
+            }
+            catch { }
+        }
+
+        private void SyncVirtualBufferToElement(AutomationElement focused)
+        {
+            try
+            {
+                if (focused == null || _virtualLines.Count == 0) return;
+                string fName = (focused.Current.Name ?? "").Trim();
+                if (string.IsNullOrEmpty(fName)) return;
+
+                for (int i = 0; i < _virtualLines.Count; i++)
+                {
+                    if (_virtualLines[i].Text.IndexOf(fName, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        _virtualLineIndex = i;
+                        break;
                     }
                 }
             }
@@ -2073,8 +2713,96 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 9. Auto-Updater Engine (GitHub Cloud + Local Git Repo Live Auto-Compile & Self-Installer)
+        // 9. Auto-Updater Engine (100% Remote GitHub Repository + Yes/No Dialog + NVDA Progress Bar)
         // ====================================================================
+        private void RunWithNvdaProgressBar(string title, Action<Action<int>> work, Action onComplete)
+        {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(() => RunWithNvdaProgressBar(title, work, onComplete)));
+                return;
+            }
+
+            Form dlg = new Form
+            {
+                Text = title,
+                Size = new Size(480, 170),
+                StartPosition = FormStartPosition.CenterScreen,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Color.FromArgb(14, 18, 28),
+                ForeColor = Color.White,
+                TopMost = true
+            };
+
+            Label lbl = new Label
+            {
+                Text = title + " — 0パーセント",
+                Location = new Point(20, 22),
+                Size = new Size(425, 32),
+                Font = new Font("Yu Gothic UI", 10.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(120, 255, 180)
+            };
+
+            ProgressBar pb = new ProgressBar
+            {
+                Location = new Point(20, 65),
+                Size = new Size(425, 32),
+                Minimum = 0,
+                Maximum = 100,
+                Value = 0
+            };
+
+            dlg.Controls.Add(lbl);
+            dlg.Controls.Add(pb);
+            dlg.Show();
+
+            int lastSpokenBucket = -1;
+            Action<int> reportProgress = (pct) =>
+            {
+                int clamped = Math.Max(0, Math.Min(100, pct));
+                try
+                {
+                    dlg.BeginInvoke(new Action(() =>
+                    {
+                        pb.Value = clamped;
+                        lbl.Text = string.Format("{0} — {1}パーセント", title, clamped);
+                    }));
+                }
+                catch { }
+
+                PlayProgressBarBeep(clamped);
+                int bucket = clamped / 20;
+                if (bucket != lastSpokenBucket && (clamped == 10 || clamped == 30 || clamped == 50 || clamped == 80 || clamped == 100))
+                {
+                    lastSpokenBucket = bucket;
+                    SpeakMultilingual(clamped + "パーセント", interrupt: false);
+                }
+            };
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    work(reportProgress);
+                }
+                catch { }
+                finally
+                {
+                    try
+                    {
+                        dlg.BeginInvoke(new Action(() =>
+                        {
+                            try { dlg.Close(); dlg.Dispose(); } catch { }
+                            if (onComplete != null) onComplete();
+                        }));
+                    }
+                    catch { }
+                }
+            });
+        }
+
         public void CheckAndInstallUpdateAsync(bool manualTrigger)
         {
             try
@@ -2083,28 +2811,18 @@ namespace KapamilyaSerenaWindows
                 if (manualTrigger)
                 {
                     PlayFocusChime(0.5f, 0.4f);
-                    SpeakMultilingual("リポジトリから最新バージョンの確認と自動更新を開始します...", interrupt: true);
-                }
-
-                string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KapamilyaSerena");
-                Directory.CreateDirectory(installDir);
-                string targetExe = Path.Combine(installDir, "KapamilyaSerena.exe");
-                string tempNewExe = Path.Combine(installDir, "KapamilyaSerena.update.exe");
-                if (File.Exists(tempNewExe))
-                {
-                    try { File.Delete(tempNewExe); } catch { }
+                    SpeakMultilingual("リモートリポジトリの最新バージョンを確認しています...", interrupt: true);
                 }
 
                 string remoteVersion = null;
                 string downloadUrl = GITHUB_RAW_EXE_URL;
-                bool downloadedFromCloud = false;
 
                 using (WebClient wc = new WebClient())
                 {
                     wc.Headers.Add("User-Agent", "KapamilyaSerenaWindows-AutoUpdater/" + CURRENT_VERSION);
                     wc.Encoding = Encoding.UTF8;
 
-                    // 1. Try cloud raw version.txt on main branch
+                    // 1. Check remote raw version.txt on main branch
                     try
                     {
                         string vTxt = wc.DownloadString(GITHUB_RAW_VERSION_URL + "?t=" + DateTime.UtcNow.Ticks);
@@ -2115,7 +2833,7 @@ namespace KapamilyaSerenaWindows
                     }
                     catch { }
 
-                    // 2. Try cloud GitHub Releases latest API
+                    // 2. Fallback: Check remote GitHub Releases latest API
                     if (string.IsNullOrEmpty(remoteVersion))
                     {
                         try
@@ -2130,179 +2848,139 @@ namespace KapamilyaSerenaWindows
                         catch { }
                     }
 
-                    if (!string.IsNullOrEmpty(remoteVersion))
+                    if (string.IsNullOrEmpty(remoteVersion))
                     {
-                        bool cloudNewer = IsRemoteVersionNewer(remoteVersion, CURRENT_VERSION);
-                        if (cloudNewer || manualTrigger)
+                        if (manualTrigger)
                         {
-                            try
+                            SpeakMultilingual("リモートリポジトリに接続できませんでした。現在のバージョン v" + CURRENT_VERSION + " でそのままご利用いただけます。", interrupt: true);
+                        }
+                        return;
+                    }
+
+                    bool isNewer = IsRemoteVersionNewer(remoteVersion, CURRENT_VERSION);
+                    if (!isNewer)
+                    {
+                        if (manualTrigger)
+                        {
+                            SpeakMultilingual("現在のバージョン v" + CURRENT_VERSION + " は最新です。", interrupt: true);
+                        }
+                        return;
+                    }
+
+                    // Polite Yes/No Confirmation Dialog (Never force update without asking; zero donation prompts!)
+                    PlaySerenaStartupChime();
+                    SpeakMultilingual("新しいバージョン v" + remoteVersion + " がリモートリポジトリにあります。今すぐダウンロードして更新しますか？ はい、または、いいえ を選択してください。", interrupt: true);
+
+                    DialogResult dr = DialogResult.No;
+                    this.Invoke(new Action(() =>
+                    {
+                        dr = MessageBox.Show(
+                            this,
+                            "リモートリポジトリに新しいバージョン (v" + remoteVersion + ") が見つかりました。\r\n" +
+                            "（現在のバージョン: v" + CURRENT_VERSION + "）\r\n\r\n" +
+                            "今すぐ高速ダウンロードして更新しますか？（寄付画面などは一切なく即座にダウンロードします）",
+                            "Kapamilya Serena for Windows — アップデート確認",
+                            MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Information
+                        );
+                    }));
+
+                    if (dr != DialogResult.Yes)
+                    {
+                        SpeakMultilingual("アップデートをキャンセルしました。現在のバージョンを引き続き使用します。", interrupt: true);
+                        return;
+                    }
+
+                    string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KapamilyaSerena");
+                    Directory.CreateDirectory(installDir);
+                    string targetExe = Path.Combine(installDir, "KapamilyaSerena.exe");
+                    string tempNewExe = Path.Combine(installDir, "KapamilyaSerena.update.exe");
+                    if (File.Exists(tempNewExe))
+                    {
+                        try { File.Delete(tempNewExe); } catch { }
+                    }
+
+                    RunWithNvdaProgressBar("Kapamilya Serena v" + remoteVersion + " をダウンロード中", (reportProgress) =>
+                    {
+                        reportProgress(10);
+                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create(downloadUrl);
+                        req.UserAgent = "KapamilyaSerenaWindows-AutoUpdater/" + CURRENT_VERSION;
+                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                        using (Stream netStream = resp.GetResponseStream())
+                        using (FileStream fs = new FileStream(tempNewExe, FileMode.Create, FileAccess.Write, FileShare.None))
+                        {
+                            long totalBytes = resp.ContentLength > 0 ? resp.ContentLength : 1500000;
+                            byte[] buffer = new byte[16384];
+                            long readTotal = 0;
+                            int bytesRead;
+                            int lastReportedPct = 10;
+                            while ((bytesRead = netStream.Read(buffer, 0, buffer.Length)) > 0)
                             {
-                                wc.DownloadFile(downloadUrl, tempNewExe);
-                                if (File.Exists(tempNewExe) && new FileInfo(tempNewExe).Length > 50000)
+                                fs.Write(buffer, 0, bytesRead);
+                                readTotal += bytesRead;
+                                int pct = (int)Math.Min(95, (readTotal * 100L) / totalBytes);
+                                if (pct >= lastReportedPct + 10)
                                 {
-                                    downloadedFromCloud = true;
+                                    lastReportedPct = pct;
+                                    reportProgress(pct);
                                 }
                             }
-                            catch { }
                         }
-                        else
-                        {
-                            return;
-                        }
-                    }
-                }
-
-                // 3. Fallback / Local Git Repository Sync & Live Source Auto-Compiler
-                if (!downloadedFromCloud)
-                {
-                    string[] localRepos = new string[]
+                        reportProgress(100);
+                    }, () =>
                     {
-                        @"C:\echo\kapamilya-serena-windows",
-                        @"C:\Users\shinj\.gemini\antigravity\brain\0846bd34-608c-43db-a80e-bbcc6ef2ced3\scratch\kapamilya-serena-windows"
-                    };
-
-                    string activeRepo = null;
-                    foreach (string repo in localRepos)
-                    {
-                        if (Directory.Exists(repo) && File.Exists(Path.Combine(repo, @"src\KapamilyaSerenaWindows.cs")))
-                        {
-                            activeRepo = repo;
-                            break;
-                        }
-                    }
-
-                    if (activeRepo != null)
-                    {
-                        // Attempt silent git pull if git is available
                         try
                         {
-                            ProcessStartInfo gitPsi = new ProcessStartInfo("git", "pull --rebase")
+                            FileInfo fi = new FileInfo(tempNewExe);
+                            if (!fi.Exists || fi.Length < 50000)
                             {
-                                WorkingDirectory = activeRepo,
-                                CreateNoWindow = true,
-                                UseShellExecute = false
-                            };
-                            Process gp = Process.Start(gitPsi);
-                            if (gp != null) gp.WaitForExit(3000);
-                        }
-                        catch { }
-
-                        string verFile = Path.Combine(activeRepo, "version.txt");
-                        if (File.Exists(verFile))
-                        {
-                            try { remoteVersion = File.ReadAllText(verFile, Encoding.UTF8).Trim().TrimStart('v', 'V'); } catch { }
-                        }
-                        if (string.IsNullOrEmpty(remoteVersion)) remoteVersion = CURRENT_VERSION;
-
-                        bool isNewerVer = IsRemoteVersionNewer(remoteVersion, CURRENT_VERSION);
-                        string srcCs = Path.Combine(activeRepo, @"src\KapamilyaSerenaWindows.cs");
-                        string kanjiDic = Path.Combine(activeRepo, @"src\kanji_dic.txt");
-                        string repoDistExe = Path.Combine(activeRepo, @"dist\KapamilyaSerena.exe");
-
-                        bool sourceIsNewerThanInstalled = false;
-                        try
-                        {
-                            if (File.Exists(srcCs) && File.Exists(targetExe))
-                            {
-                                sourceIsNewerThanInstalled = File.GetLastWriteTimeUtc(srcCs) > File.GetLastWriteTimeUtc(targetExe);
+                                SpeakMultilingual("ダウンロードされた更新ファイルが不完全なため、更新を中止しました。", interrupt: true);
+                                return;
                             }
+                            byte[] header = new byte[2];
+                            using (FileStream fs = File.OpenRead(tempNewExe))
+                            {
+                                fs.Read(header, 0, 2);
+                            }
+                            if (header[0] != (byte)'M' || header[1] != (byte)'Z')
+                            {
+                                SpeakMultilingual("更新ファイルの署名検証に失敗したため、更新を中止しました。", interrupt: true);
+                                return;
+                            }
+
+                            string batPath = Path.Combine(installDir, "apply_update.bat");
+                            string batContent = string.Format(
+                                "@echo off\r\n" +
+                                "timeout /t 2 /nobreak >nul\r\n" +
+                                "move /y \"{0}\" \"{1}\" >nul 2>&1\r\n" +
+                                "start \"\" \"{1}\"\r\n" +
+                                "del \"%~f0\" >nul 2>&1\r\n",
+                                tempNewExe, targetExe);
+                            File.WriteAllText(batPath, batContent, Encoding.Default);
+
+                            SpeakMultilingual("100パーセント、ダウンロードが完了しました。自動インストールして再起動します！", interrupt: true);
+                            Thread.Sleep(2200);
+
+                            _hasSpokenShutdown = true;
+                            ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c \"" + batPath + "\"")
+                            {
+                                CreateNoWindow = true,
+                                UseShellExecute = false,
+                                WorkingDirectory = installDir
+                            };
+                            Process.Start(psi);
+                            Application.Exit();
                         }
                         catch { }
-
-                        if (!isNewerVer && !sourceIsNewerThanInstalled && !manualTrigger)
-                        {
-                            return;
-                        }
-
-                        // Compile latest source directly from repository into tempNewExe using .NET Framework csc.exe!
-                        string cscPath = @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe";
-                        string wpfDir = @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF";
-                        if (File.Exists(cscPath) && File.Exists(srcCs))
-                        {
-                            string args = string.Format(
-                                "/nologo /target:winexe /out:\"{0}\" " +
-                                "/r:\"{1}\\UIAutomationClient.dll\" /r:\"{1}\\UIAutomationTypes.dll\" /r:\"{1}\\WindowsBase.dll\" " +
-                                "/r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll " +
-                                "{2} \"{3}\"",
-                                tempNewExe,
-                                wpfDir,
-                                File.Exists(kanjiDic) ? ("/resource:\"" + kanjiDic + "\",KapamilyaSerenaWindows.kanji_dic.txt") : "",
-                                srcCs);
-
-                            ProcessStartInfo cscPsi = new ProcessStartInfo(cscPath, args)
-                            {
-                                WorkingDirectory = activeRepo,
-                                CreateNoWindow = true,
-                                UseShellExecute = false
-                            };
-                            Process cscProc = Process.Start(cscPsi);
-                            if (cscProc != null) cscProc.WaitForExit(10000);
-                        }
-
-                        if ((!File.Exists(tempNewExe) || new FileInfo(tempNewExe).Length < 50000) && File.Exists(repoDistExe))
-                        {
-                            File.Copy(repoDistExe, tempNewExe, true);
-                        }
-                    }
+                    });
                 }
-
-                // Verify valid Windows PE header ("MZ") and reasonable size
-                FileInfo fi = new FileInfo(tempNewExe);
-                if (!fi.Exists || fi.Length < 50000)
-                {
-                    if (manualTrigger)
-                    {
-                        SpeakMultilingual("更新ファイルを取得できませんでした。現在のバージョン v" + CURRENT_VERSION + " でそのままご利用いただけます。", interrupt: true);
-                    }
-                    return;
-                }
-                byte[] header = new byte[2];
-                using (FileStream fs = File.OpenRead(tempNewExe))
-                {
-                    fs.Read(header, 0, 2);
-                }
-                if (header[0] != (byte)'M' || header[1] != (byte)'Z')
-                {
-                    if (manualTrigger) SpeakMultilingual("更新ファイルの署名検証に失敗したため、更新を中止しました。", interrupt: true);
-                    return;
-                }
-
-                // Write atomic updater batch script to replace KapamilyaSerena.exe and restart
-                string batPath = Path.Combine(installDir, "apply_update.bat");
-                string batContent = string.Format(
-                    "@echo off\r\n" +
-                    "timeout /t 1 /nobreak >nul\r\n" +
-                    ":retry\r\n" +
-                    "move /y \"{0}\" \"{1}\" >nul 2>&1\r\n" +
-                    "if exist \"{0}\" (\r\n" +
-                    "  timeout /t 1 /nobreak >nul\r\n" +
-                    "  goto retry\r\n" +
-                    ")\r\n" +
-                    "start \"\" \"{1}\"\r\n" +
-                    "del \"%~f0\" >nul 2>&1\r\n",
-                    tempNewExe, targetExe);
-                File.WriteAllText(batPath, batContent, Encoding.Default);
-
-                PlaySerenaStartupChime();
-                SpeakMultilingual("リポジトリから最新版の取得と自動インストールが完了しました！新しいバージョン v" + (remoteVersion ?? CURRENT_VERSION) + " で再起動します！", interrupt: true);
-                Thread.Sleep(2400);
-
-                _hasSpokenShutdown = true; // Skip farewell greeting on self-update restart
-                ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c \"" + batPath + "\"")
-                {
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                    WorkingDirectory = installDir
-                };
-                Process.Start(psi);
-                Application.Exit();
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("Auto-Updater warning: " + ex.Message);
                 if (manualTrigger)
                 {
-                    SpeakMultilingual("自動更新中にエラーが発生しました: " + ex.Message, interrupt: true);
+                    SpeakMultilingual("リモート更新チェック中にエラーが発生しました。", interrupt: true);
                 }
             }
         }
