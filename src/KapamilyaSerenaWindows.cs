@@ -2073,7 +2073,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 9. Auto-Updater Engine (GitHub Repository Auto-Fetch & Self-Installer)
+        // 9. Auto-Updater Engine (GitHub Cloud + Local Git Repo Live Auto-Compile & Self-Installer)
         // ====================================================================
         public void CheckAndInstallUpdateAsync(bool manualTrigger)
         {
@@ -2083,18 +2083,28 @@ namespace KapamilyaSerenaWindows
                 if (manualTrigger)
                 {
                     PlayFocusChime(0.5f, 0.4f);
-                    SpeakMultilingual("GitHub リポジトリから最新バージョンの確認を開始します...", interrupt: true);
+                    SpeakMultilingual("リポジトリから最新バージョンの確認と自動更新を開始します...", interrupt: true);
+                }
+
+                string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KapamilyaSerena");
+                Directory.CreateDirectory(installDir);
+                string targetExe = Path.Combine(installDir, "KapamilyaSerena.exe");
+                string tempNewExe = Path.Combine(installDir, "KapamilyaSerena.update.exe");
+                if (File.Exists(tempNewExe))
+                {
+                    try { File.Delete(tempNewExe); } catch { }
                 }
 
                 string remoteVersion = null;
                 string downloadUrl = GITHUB_RAW_EXE_URL;
+                bool downloadedFromCloud = false;
 
                 using (WebClient wc = new WebClient())
                 {
                     wc.Headers.Add("User-Agent", "KapamilyaSerenaWindows-AutoUpdater/" + CURRENT_VERSION);
                     wc.Encoding = Encoding.UTF8;
 
-                    // 1. Check raw version.txt on main branch first
+                    // 1. Try cloud raw version.txt on main branch
                     try
                     {
                         string vTxt = wc.DownloadString(GITHUB_RAW_VERSION_URL + "?t=" + DateTime.UtcNow.Ticks);
@@ -2105,7 +2115,7 @@ namespace KapamilyaSerenaWindows
                     }
                     catch { }
 
-                    // 2. Fallback: Check GitHub Releases latest API
+                    // 2. Try cloud GitHub Releases latest API
                     if (string.IsNullOrEmpty(remoteVersion))
                     {
                         try
@@ -2120,86 +2130,179 @@ namespace KapamilyaSerenaWindows
                         catch { }
                     }
 
-                    if (string.IsNullOrEmpty(remoteVersion))
+                    if (!string.IsNullOrEmpty(remoteVersion))
                     {
-                        if (manualTrigger)
+                        bool cloudNewer = IsRemoteVersionNewer(remoteVersion, CURRENT_VERSION);
+                        if (cloudNewer || manualTrigger)
                         {
-                            SpeakMultilingual("現在オフラインか、リポジトリに接続できませんでした。現在のバージョン v" + CURRENT_VERSION + " でそのままご利用いただけます。", interrupt: true);
+                            try
+                            {
+                                wc.DownloadFile(downloadUrl, tempNewExe);
+                                if (File.Exists(tempNewExe) && new FileInfo(tempNewExe).Length > 50000)
+                                {
+                                    downloadedFromCloud = true;
+                                }
+                            }
+                            catch { }
                         }
-                        return;
+                        else
+                        {
+                            return;
+                        }
                     }
-
-                    bool isNewer = IsRemoteVersionNewer(remoteVersion, CURRENT_VERSION);
-                    if (!isNewer && !manualTrigger)
-                    {
-                        return;
-                    }
-
-                    if (!isNewer && manualTrigger)
-                    {
-                        SpeakMultilingual("現在のバージョン v" + CURRENT_VERSION + " は最新です。念のためリポジトリから最新バイナリを再取得して自動上書きインストールします。", interrupt: true);
-                    }
-                    else
-                    {
-                        PlaySerenaStartupChime();
-                        SpeakMultilingual("新しいバージョン v" + remoteVersion + " が見つかりました！リポジトリから自動ダウンロードしてインストールします。", interrupt: true);
-                    }
-
-                    string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KapamilyaSerena");
-                    Directory.CreateDirectory(installDir);
-                    string targetExe = Path.Combine(installDir, "KapamilyaSerena.exe");
-                    string tempNewExe = Path.Combine(installDir, "KapamilyaSerena.update.exe");
-
-                    wc.DownloadFile(downloadUrl, tempNewExe);
-
-                    // Verify valid Windows PE header ("MZ") and reasonable size
-                    FileInfo fi = new FileInfo(tempNewExe);
-                    if (!fi.Exists || fi.Length < 50000)
-                    {
-                        if (manualTrigger) SpeakMultilingual("ダウンロードされた更新ファイルが不完全なため、更新を中止しました。", interrupt: true);
-                        return;
-                    }
-                    byte[] header = new byte[2];
-                    using (FileStream fs = File.OpenRead(tempNewExe))
-                    {
-                        fs.Read(header, 0, 2);
-                    }
-                    if (header[0] != (byte)'M' || header[1] != (byte)'Z')
-                    {
-                        if (manualTrigger) SpeakMultilingual("更新ファイルの署名検証に失敗したため、更新を中止しました。", interrupt: true);
-                        return;
-                    }
-
-                    // Write atomic updater batch script to replace KapamilyaSerena.exe and restart
-                    string batPath = Path.Combine(installDir, "apply_update.bat");
-                    string batContent = string.Format(
-                        "@echo off\r\n" +
-                        "timeout /t 2 /nobreak >nul\r\n" +
-                        "move /y \"{0}\" \"{1}\" >nul 2>&1\r\n" +
-                        "start \"\" \"{1}\"\r\n" +
-                        "del \"%~f0\" >nul 2>&1\r\n",
-                        tempNewExe, targetExe);
-                    File.WriteAllText(batPath, batContent, Encoding.Default);
-
-                    SpeakMultilingual("最新版のダウンロードが完了しました。自動インストールして再起動します！", interrupt: true);
-                    Thread.Sleep(2200);
-
-                    ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c \"" + batPath + "\"")
-                    {
-                        CreateNoWindow = true,
-                        UseShellExecute = false,
-                        WorkingDirectory = installDir
-                    };
-                    Process.Start(psi);
-                    Application.Exit();
                 }
+
+                // 3. Fallback / Local Git Repository Sync & Live Source Auto-Compiler
+                if (!downloadedFromCloud)
+                {
+                    string[] localRepos = new string[]
+                    {
+                        @"C:\echo\kapamilya-serena-windows",
+                        @"C:\Users\shinj\.gemini\antigravity\brain\0846bd34-608c-43db-a80e-bbcc6ef2ced3\scratch\kapamilya-serena-windows"
+                    };
+
+                    string activeRepo = null;
+                    foreach (string repo in localRepos)
+                    {
+                        if (Directory.Exists(repo) && File.Exists(Path.Combine(repo, @"src\KapamilyaSerenaWindows.cs")))
+                        {
+                            activeRepo = repo;
+                            break;
+                        }
+                    }
+
+                    if (activeRepo != null)
+                    {
+                        // Attempt silent git pull if git is available
+                        try
+                        {
+                            ProcessStartInfo gitPsi = new ProcessStartInfo("git", "pull --rebase")
+                            {
+                                WorkingDirectory = activeRepo,
+                                CreateNoWindow = true,
+                                UseShellExecute = false
+                            };
+                            Process gp = Process.Start(gitPsi);
+                            if (gp != null) gp.WaitForExit(3000);
+                        }
+                        catch { }
+
+                        string verFile = Path.Combine(activeRepo, "version.txt");
+                        if (File.Exists(verFile))
+                        {
+                            try { remoteVersion = File.ReadAllText(verFile, Encoding.UTF8).Trim().TrimStart('v', 'V'); } catch { }
+                        }
+                        if (string.IsNullOrEmpty(remoteVersion)) remoteVersion = CURRENT_VERSION;
+
+                        bool isNewerVer = IsRemoteVersionNewer(remoteVersion, CURRENT_VERSION);
+                        string srcCs = Path.Combine(activeRepo, @"src\KapamilyaSerenaWindows.cs");
+                        string kanjiDic = Path.Combine(activeRepo, @"src\kanji_dic.txt");
+                        string repoDistExe = Path.Combine(activeRepo, @"dist\KapamilyaSerena.exe");
+
+                        bool sourceIsNewerThanInstalled = false;
+                        try
+                        {
+                            if (File.Exists(srcCs) && File.Exists(targetExe))
+                            {
+                                sourceIsNewerThanInstalled = File.GetLastWriteTimeUtc(srcCs) > File.GetLastWriteTimeUtc(targetExe);
+                            }
+                        }
+                        catch { }
+
+                        if (!isNewerVer && !sourceIsNewerThanInstalled && !manualTrigger)
+                        {
+                            return;
+                        }
+
+                        // Compile latest source directly from repository into tempNewExe using .NET Framework csc.exe!
+                        string cscPath = @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe";
+                        string wpfDir = @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF";
+                        if (File.Exists(cscPath) && File.Exists(srcCs))
+                        {
+                            string args = string.Format(
+                                "/nologo /target:winexe /out:\"{0}\" " +
+                                "/r:\"{1}\\UIAutomationClient.dll\" /r:\"{1}\\UIAutomationTypes.dll\" /r:\"{1}\\WindowsBase.dll\" " +
+                                "/r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll " +
+                                "{2} \"{3}\"",
+                                tempNewExe,
+                                wpfDir,
+                                File.Exists(kanjiDic) ? ("/resource:\"" + kanjiDic + "\",KapamilyaSerenaWindows.kanji_dic.txt") : "",
+                                srcCs);
+
+                            ProcessStartInfo cscPsi = new ProcessStartInfo(cscPath, args)
+                            {
+                                WorkingDirectory = activeRepo,
+                                CreateNoWindow = true,
+                                UseShellExecute = false
+                            };
+                            Process cscProc = Process.Start(cscPsi);
+                            if (cscProc != null) cscProc.WaitForExit(10000);
+                        }
+
+                        if ((!File.Exists(tempNewExe) || new FileInfo(tempNewExe).Length < 50000) && File.Exists(repoDistExe))
+                        {
+                            File.Copy(repoDistExe, tempNewExe, true);
+                        }
+                    }
+                }
+
+                // Verify valid Windows PE header ("MZ") and reasonable size
+                FileInfo fi = new FileInfo(tempNewExe);
+                if (!fi.Exists || fi.Length < 50000)
+                {
+                    if (manualTrigger)
+                    {
+                        SpeakMultilingual("更新ファイルを取得できませんでした。現在のバージョン v" + CURRENT_VERSION + " でそのままご利用いただけます。", interrupt: true);
+                    }
+                    return;
+                }
+                byte[] header = new byte[2];
+                using (FileStream fs = File.OpenRead(tempNewExe))
+                {
+                    fs.Read(header, 0, 2);
+                }
+                if (header[0] != (byte)'M' || header[1] != (byte)'Z')
+                {
+                    if (manualTrigger) SpeakMultilingual("更新ファイルの署名検証に失敗したため、更新を中止しました。", interrupt: true);
+                    return;
+                }
+
+                // Write atomic updater batch script to replace KapamilyaSerena.exe and restart
+                string batPath = Path.Combine(installDir, "apply_update.bat");
+                string batContent = string.Format(
+                    "@echo off\r\n" +
+                    "timeout /t 1 /nobreak >nul\r\n" +
+                    ":retry\r\n" +
+                    "move /y \"{0}\" \"{1}\" >nul 2>&1\r\n" +
+                    "if exist \"{0}\" (\r\n" +
+                    "  timeout /t 1 /nobreak >nul\r\n" +
+                    "  goto retry\r\n" +
+                    ")\r\n" +
+                    "start \"\" \"{1}\"\r\n" +
+                    "del \"%~f0\" >nul 2>&1\r\n",
+                    tempNewExe, targetExe);
+                File.WriteAllText(batPath, batContent, Encoding.Default);
+
+                PlaySerenaStartupChime();
+                SpeakMultilingual("リポジトリから最新版の取得と自動インストールが完了しました！新しいバージョン v" + (remoteVersion ?? CURRENT_VERSION) + " で再起動します！", interrupt: true);
+                Thread.Sleep(2400);
+
+                _hasSpokenShutdown = true; // Skip farewell greeting on self-update restart
+                ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c \"" + batPath + "\"")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    WorkingDirectory = installDir
+                };
+                Process.Start(psi);
+                Application.Exit();
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("Auto-Updater warning: " + ex.Message);
                 if (manualTrigger)
                 {
-                    SpeakMultilingual("自動更新チェック中に通信エラーが発生しました。現在のバージョン v" + CURRENT_VERSION + " は正常に稼働しています。", interrupt: true);
+                    SpeakMultilingual("自動更新中にエラーが発生しました: " + ex.Message, interrupt: true);
                 }
             }
         }
