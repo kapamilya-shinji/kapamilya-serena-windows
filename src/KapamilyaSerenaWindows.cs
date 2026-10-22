@@ -1,25 +1,8 @@
 // ============================================================================
-// Kapamilya Serena for Windows (v2.0.0 — NVDA & JAWS Surpassing Standalone Edition)
+// Kapamilya Serena for Windows (v2.1.0 — NVDA & JAWS Surpassing Standalone Edition)
 // Exclusive Copyright & IP Owner: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 // Sacred Covenant: Under the Banner of the Commission on Human Rights (CHR)
 // Three Core Pillars: Bayanihan • Magna Carta • Kapamilya
-// ============================================================================
-// Complete Feature Set (100% Standalone — Zero NVDA Dependency):
-// 1. 9,307-Character Embedded Kanji & Phonetic Detailed Reading Dictionary:
-//    - Instant character-by-character detailed reading on Left/Right arrow navigation,
-//      IME candidate selection, and Ctrl+Shift+K ("漢字詳細読み").
-// 2. Full Keyboard Input, Key Echo & Japanese IME Candidate Live Reader:
-//    - Low-Level Keyboard Hook (WH_KEYBOARD_LL) + UI Automation Text/Value/Selection
-//    - Reads typed keys, Backspace/Delete, Enter commit, and IME conversion candidates
-//      with automatic Kanji detailed explanations!
-// 3. Secure Desktop, UAC, Lock Screen, LogonUI, PIN Entry & Windows Hello Support:
-//    - Detects UAC prompts, Lock Screen, LogonUI PIN fields ("PINコードを入力してください"),
-//      secure bullet masking ("● ピン入力"), and Windows Hello face/fingerprint status.
-// 4. Web & Document Virtual Browse Navigation:
-//    - Heading jump (Ctrl+Shift+H), Interactive Button/Link jump (Ctrl+Shift+B),
-//      Read All from top (Ctrl+Shift+R), AI Screen Summary (Ctrl+Shift+Space),
-//      Spatial Cursor Position & Cropped Image AI Explainer (Ctrl+Shift+I).
-// 5. Startup, Shutdown/Crash & Screen Lock Chimes + Tagalog Greetings + JIS X 0208 Router.
 // ============================================================================
 
 using System;
@@ -29,6 +12,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Media;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -290,6 +274,13 @@ namespace KapamilyaSerenaWindows
         private const int HK_NEXT_HEADING = 1010;    // Ctrl+Shift+H (次の見出し)
         private const int HK_NEXT_BUTTON = 1011;     // Ctrl+Shift+B (次のボタン/リンク)
         private const int HK_READ_ALL = 1012;        // Ctrl+Shift+R (全文読み上げ)
+        private const int HK_TOGGLE_MODE = 1013;     // Ctrl+Shift+M (ブラウズモード / フォーカスモード切替)
+        private const int HK_AUTO_UPDATE = 1014;     // Ctrl+Shift+A (リポジトリから自動アップデート)
+
+        public const string CURRENT_VERSION = "2.1.0";
+        public const string GITHUB_RELEASE_API = "https://api.github.com/repos/shinji5683/kapamilya-serena-windows/releases/latest";
+        public const string GITHUB_RAW_VERSION_URL = "https://raw.githubusercontent.com/shinji5683/kapamilya-serena-windows/main/version.txt";
+        public const string GITHUB_RAW_EXE_URL = "https://raw.githubusercontent.com/shinji5683/kapamilya-serena-windows/main/dist/KapamilyaSerena.exe";
 
         public const string TAGALOG_STARTUP_GREETING =
             "Maligayang pagdating sa ating tahanan! Narito na ang iyong Kapamilya Serena. Kahit nasaan ka man, pamilya tayo! Mahal ka namin, ingat lagi at Mabuhay!";
@@ -321,8 +312,28 @@ namespace KapamilyaSerenaWindows
         private string _lastFingerZone = "";
         private DateTime _lastZoneTime = DateTime.MinValue;
         private bool _isCurrentlyPasswordOrPinField = false;
+
+        // Browse Mode (閲覧・1文字ナビ・上下矢印全文行移動) vs Focus Mode (文字入力モード)
+        private bool _isBrowseMode = true;
+        private IntPtr _virtualBufferWindowHandle = IntPtr.Zero;
+        private DateTime _virtualBufferBuiltTime = DateTime.MinValue;
+        private readonly List<VirtualBufferEntry> _virtualLines = new List<VirtualBufferEntry>();
+        private int _virtualLineIndex = -1;
+
         private int _headingBrowseIndex = -1;
         private int _buttonBrowseIndex = -1;
+        private int _linkBrowseIndex = -1;
+        private int _listBrowseIndex = -1;
+        private int _landmarkBrowseIndex = -1;
+        private int _editBrowseIndex = -1;
+
+        private class VirtualBufferEntry
+        {
+            public string Text;
+            public string RoleTag;
+            public bool IsEditable;
+            public AutomationElement Element;
+        }
 
         // Kapamilya Voice Settings
         private int _engineModeIndex = 0;
@@ -369,6 +380,7 @@ namespace KapamilyaSerenaWindows
         private CheckBox _chkKeyEcho;
         private NotifyIcon _trayIcon;
         private System.Windows.Forms.Timer _mousePollTimer;
+        private System.Windows.Forms.Timer _autoUpdateTimer;
 
         public SerenaMainForm()
         {
@@ -388,6 +400,8 @@ namespace KapamilyaSerenaWindows
                     PlaySerenaStartupChime();
                     Thread.Sleep(200);
                     SpeakTagalogGreeting(TAGALOG_STARTUP_GREETING, synchronous: false);
+                    Thread.Sleep(6000);
+                    CheckAndInstallUpdateAsync(manualTrigger: false);
                 });
             };
 
@@ -474,8 +488,8 @@ namespace KapamilyaSerenaWindows
 
         private void InitializeComponent()
         {
-            this.Text = "Kapamilya Serena for Windows v2.0.0 — Standalone AI Screen Reader (NVDA不要・9,307字詳細読み内蔵)";
-            this.Size = new Size(800, 620);
+            this.Text = "Kapamilya Serena for Windows v2.1.0 — Standalone AI Screen Reader (自動更新・H/L/K/B/R単キー・上下矢印全文行移動)";
+            this.Size = new Size(820, 680);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 18, 28);
             this.ForeColor = Color.White;
@@ -483,7 +497,7 @@ namespace KapamilyaSerenaWindows
 
             Label lblHeader = new Label
             {
-                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena for Windows v2.0.0 (Standalone Ultimate Edition)\nBayanihan • Magna Carta • Kapamilya — Under the Banner of the CHR",
+                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena for Windows v2.1.0 (Standalone Ultimate Edition)\nBayanihan • Magna Carta • Kapamilya — Under the Banner of the CHR",
                 Dock = DockStyle.Top,
                 Height = 68,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -500,20 +514,20 @@ namespace KapamilyaSerenaWindows
 
             _lblStatus = new Label
             {
-                Text = string.Format("状態: 稼働中 (漢字詳細辞書 {0}字ロード済 + IME変換候補読み + PIN/Windows Hello + 空間画像AI)", _kanjiDic.Count),
+                Text = string.Format("状態: ブラウズモード稼働中 (漢字詳細辞書 {0}字 + H見出し/Lリスト/Kリンク/Bボタン/Rランドマーク + 自動更新)", _kanjiDic.Count),
                 AutoSize = false,
-                Width = 740,
+                Width = 760,
                 Height = 34,
                 Location = new Point(20, 10),
                 ForeColor = Color.FromArgb(120, 255, 180),
-                Font = new Font("Yu Gothic UI", 10.8f, FontStyle.Bold)
+                Font = new Font("Yu Gothic UI", 10.5f, FontStyle.Bold)
             };
 
             _lblLastSpoken = new Label
             {
                 Text = "直近の読み上げ: " + TAGALOG_STARTUP_GREETING,
                 AutoSize = false,
-                Width = 740,
+                Width = 760,
                 Height = 54,
                 Location = new Point(20, 48),
                 BackColor = Color.FromArgb(22, 28, 42),
@@ -531,7 +545,7 @@ namespace KapamilyaSerenaWindows
             _cmbEngine = new ComboBox
             {
                 Location = new Point(340, 110),
-                Width = 410,
+                Width = 420,
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = Color.FromArgb(28, 36, 54),
                 ForeColor = Color.White
@@ -555,7 +569,7 @@ namespace KapamilyaSerenaWindows
             _cmbUnicode = new ComboBox
             {
                 Location = new Point(340, 152),
-                Width = 410,
+                Width = 420,
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = Color.FromArgb(28, 36, 54),
                 ForeColor = Color.White
@@ -579,7 +593,7 @@ namespace KapamilyaSerenaWindows
             _cmbDialect = new ComboBox
             {
                 Location = new Point(340, 194),
-                Width = 410,
+                Width = 420,
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = Color.FromArgb(28, 36, 54),
                 ForeColor = Color.White
@@ -597,7 +611,7 @@ namespace KapamilyaSerenaWindows
             {
                 Text = "文字入力キーエコー ＆ 左右矢印・IME変換候補の自動「漢字詳細読み」を有効化",
                 Location = new Point(20, 240),
-                Width = 730,
+                Width = 740,
                 Height = 30,
                 Checked = true,
                 ForeColor = Color.FromArgb(255, 230, 150)
@@ -615,7 +629,7 @@ namespace KapamilyaSerenaWindows
             {
                 Text = "画面上の位置推測 ＆ マウス/タッチ指位置の要素・切り抜き画像AI自動解説を有効化",
                 Location = new Point(20, 274),
-                Width = 730,
+                Width = 740,
                 Height = 30,
                 Checked = true,
                 ForeColor = Color.FromArgb(200, 230, 255)
@@ -628,22 +642,30 @@ namespace KapamilyaSerenaWindows
                     : "画面位置推測とタッチ探索をオフにしました", interrupt: true);
             };
 
-            Button btnKanji = CreateActionButton("📖 フォーカス文字の漢字詳細読み (Ctrl+Shift+K)", new Point(20, 316), new Size(355, 44));
+            Button btnKanji = CreateActionButton("📖 フォーカス文字の漢字詳細読み (Ctrl+Shift+K)", new Point(20, 314), new Size(365, 42));
             btnKanji.Click += (s, e) => AnnounceCurrentFocusedKanjiDetail();
 
-            Button btnSummary = CreateActionButton("💡 AIスマート画面要約 (Ctrl+Shift+Space)", new Point(395, 316), new Size(355, 44));
+            Button btnSummary = CreateActionButton("💡 AIスマート画面要約 (Ctrl+Shift+Space)", new Point(400, 314), new Size(365, 42));
             btnSummary.Click += (s, e) => AnnounceSmartScreenSummary();
 
-            Button btnImageDesc = CreateActionButton("🖼️ 指/カーソル下の画像AI解説 (Ctrl+Shift+I)", new Point(20, 370), new Size(355, 44));
+            Button btnImageDesc = CreateActionButton("🖼️ 指/カーソル下の画像AI解説 (Ctrl+Shift+I)", new Point(20, 364), new Size(365, 42));
             btnImageDesc.Click += (s, e) => AnalyzeElementAndCroppedImageAtCursorOrFocus(forceAnnounce: true);
 
-            Button btnReadAll = CreateActionButton("📜 ウィンドウ全文読み上げ (Ctrl+Shift+R)", new Point(395, 370), new Size(355, 44));
+            Button btnReadAll = CreateActionButton("📜 ウィンドウ全文読み上げ (Ctrl+Shift+R)", new Point(400, 364), new Size(365, 42));
             btnReadAll.Click += (s, e) => ReadAllActiveWindowFromTop();
 
-            Button btnStatus = CreateActionButton("📊 時刻・バッテリー・状態確認 (Ctrl+Shift+T)", new Point(20, 424), new Size(355, 44));
+            Button btnModeToggle = CreateActionButton("🔀 ブラウズ / フォーカスモード切替 (Ctrl+Shift+M)", new Point(20, 414), new Size(365, 42));
+            btnModeToggle.BackColor = Color.FromArgb(28, 78, 88);
+            btnModeToggle.Click += (s, e) => ToggleBrowseFocusMode();
+
+            Button btnAutoUpdate = CreateActionButton("🔄 リポジトリから自動更新＆インストール (Ctrl+Shift+A)", new Point(400, 414), new Size(365, 42));
+            btnAutoUpdate.BackColor = Color.FromArgb(36, 88, 52);
+            btnAutoUpdate.Click += (s, e) => ThreadPool.QueueUserWorkItem(_ => CheckAndInstallUpdateAsync(manualTrigger: true));
+
+            Button btnStatus = CreateActionButton("📊 時刻・バッテリー・状態確認 (Ctrl+Shift+T)", new Point(20, 464), new Size(365, 42));
             btnStatus.Click += (s, e) => AnnounceSystemStatus();
 
-            Button btnQuit = CreateActionButton("🚪 終了挨拶をして停止 (Ctrl+Shift+Q)", new Point(395, 424), new Size(355, 44));
+            Button btnQuit = CreateActionButton("🚪 終了挨拶をして停止 (Ctrl+Shift+Q)", new Point(400, 464), new Size(365, 42));
             btnQuit.BackColor = Color.FromArgb(110, 28, 38);
             btnQuit.Click += (s, e) => this.Close();
 
@@ -661,6 +683,8 @@ namespace KapamilyaSerenaWindows
             mainPanel.Controls.Add(btnSummary);
             mainPanel.Controls.Add(btnImageDesc);
             mainPanel.Controls.Add(btnReadAll);
+            mainPanel.Controls.Add(btnModeToggle);
+            mainPanel.Controls.Add(btnAutoUpdate);
             mainPanel.Controls.Add(btnStatus);
             mainPanel.Controls.Add(btnQuit);
 
@@ -669,7 +693,7 @@ namespace KapamilyaSerenaWindows
 
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena for Windows v2.0 (Standalone)",
+                Text = "Kapamilya Serena for Windows v2.1 (Standalone)",
                 Icon = SystemIcons.Shield,
                 Visible = true
             };
@@ -683,6 +707,11 @@ namespace KapamilyaSerenaWindows
             _mousePollTimer = new System.Windows.Forms.Timer { Interval = 160 };
             _mousePollTimer.Tick += OnPollTimerTick;
             _mousePollTimer.Start();
+
+            // Check GitHub repository for updates automatically every 30 minutes
+            _autoUpdateTimer = new System.Windows.Forms.Timer { Interval = 30 * 60 * 1000 };
+            _autoUpdateTimer.Tick += (s, e) => ThreadPool.QueueUserWorkItem(_ => CheckAndInstallUpdateAsync(manualTrigger: false));
+            _autoUpdateTimer.Start();
         }
 
         private Button CreateActionButton(string text, Point location, Size size)
@@ -695,12 +724,12 @@ namespace KapamilyaSerenaWindows
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(30, 58, 108),
                 ForeColor = Color.White,
-                Font = new Font("Yu Gothic UI", 10.2f, FontStyle.Bold)
+                Font = new Font("Yu Gothic UI", 9.8f, FontStyle.Bold)
             };
         }
 
         // ====================================================================
-        // 1. Low-Level Keyboard Hook (Key Echo, Cursor Reading, PIN Masking)
+        // 1. Low-Level Keyboard Hook (Browse Mode Quick Keys, Virtual Line Arrow, Key Echo)
         // ====================================================================
         private void InitializeKeyboardHook()
         {
@@ -724,22 +753,74 @@ namespace KapamilyaSerenaWindows
                     bool ctrl = (GetKeyState(0x11) & 0x8000) != 0;
                     bool shift = (GetKeyState(0x10) & 0x8000) != 0;
                     bool alt = (GetKeyState(0x12) & 0x8000) != 0;
+                    bool win = ((GetKeyState(0x5B) & 0x8000) != 0) || ((GetKeyState(0x5C) & 0x8000) != 0);
 
                     // 1. Single Control key press immediately stops speech
-                    if ((key == Keys.LControlKey || key == Keys.RControlKey || key == Keys.ControlKey) && !shift && !alt)
+                    if ((key == Keys.LControlKey || key == Keys.RControlKey || key == Keys.ControlKey) && !shift && !alt && !win)
                     {
                         StopSpeech();
                         return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
                     }
 
-                    // Skip if global hotkey combo
-                    if (ctrl && shift)
+                    // Skip if global hotkey combo or modifier shortcuts
+                    if ((ctrl && shift) || alt || win)
                     {
                         return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
                     }
 
-                    // 2. Handle Arrow Keys for Character / Line / IME Candidate Reading
-                    if (!ctrl && !alt && (key == Keys.Left || key == Keys.Right))
+                    // 2. Escape in Focus Mode switches back to Browse Mode!
+                    if (!ctrl && !shift && key == Keys.Escape && !_isBrowseMode)
+                    {
+                        SetBrowseOrFocusMode(browseMode: true, announce: true, reason: "エスケープキーにより閲覧用のブラウズモードへ切り替えました。文字入力はオフです。");
+                        return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+                    }
+
+                    // 3. In Browse Mode (文字を打てない閲覧場所):
+                    //    - Single-key Quick Navigation: H (見出し), L (リスト), K (リンク), B (ボタン), R (ランドマーク), E (文字入力欄)
+                    //    - Up / Down Arrow: Virtual Buffer Line-by-Line reading across Antigravity, Web Browsers, and any Window!
+                    if (_isBrowseMode && !ctrl)
+                    {
+                        if (key == Keys.H)
+                        {
+                            NavigateByElementRole("heading", reverse: shift);
+                            return (IntPtr)1;
+                        }
+                        if (key == Keys.L)
+                        {
+                            NavigateByElementRole("list", reverse: shift);
+                            return (IntPtr)1;
+                        }
+                        if (key == Keys.K)
+                        {
+                            NavigateByElementRole("link", reverse: shift);
+                            return (IntPtr)1;
+                        }
+                        if (key == Keys.B)
+                        {
+                            NavigateByElementRole("button", reverse: shift);
+                            return (IntPtr)1;
+                        }
+                        if (key == Keys.R)
+                        {
+                            NavigateByElementRole("landmark", reverse: shift);
+                            return (IntPtr)1;
+                        }
+                        if (key == Keys.E)
+                        {
+                            NavigateByElementRole("edit", reverse: shift);
+                            return (IntPtr)1;
+                        }
+
+                        if (key == Keys.Down || key == Keys.Up)
+                        {
+                            int delta = (key == Keys.Down) ? 1 : -1;
+                            ThreadPool.QueueUserWorkItem(_ => StepVirtualBufferLine(delta));
+                            return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+                        }
+                    }
+
+                    // 4. Handle Arrow Keys in Focus Mode (or Left/Right in any mode) for Character / IME Candidate Reading
+                    if (!ctrl && (key == Keys.Left || key == Keys.Right))
                     {
                         ThreadPool.QueueUserWorkItem(_ =>
                         {
@@ -747,7 +828,7 @@ namespace KapamilyaSerenaWindows
                             ReadCaretCharacterWithKanjiDetail();
                         });
                     }
-                    else if (!ctrl && !alt && (key == Keys.Up || key == Keys.Down || key == Keys.Space))
+                    else if (!ctrl && !_isBrowseMode && (key == Keys.Up || key == Keys.Down || key == Keys.Space))
                     {
                         ThreadPool.QueueUserWorkItem(_ =>
                         {
@@ -755,7 +836,7 @@ namespace KapamilyaSerenaWindows
                             CheckAndAnnounceImeCandidateOrLine(key);
                         });
                     }
-                    else if (_keyEchoEnabled && !ctrl && !alt)
+                    else if (_keyEchoEnabled && !ctrl && !_isBrowseMode)
                     {
                         HandleTypingKeyEcho(key, shift);
                     }
@@ -1326,9 +1407,263 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 7. Virtual Browse Mode: Headings, Buttons/Links, Read All
+        // 7. Browse Mode vs Focus Mode, H/L/K/B/R/E Quick Nav & Up/Down Line Reader
         // ====================================================================
-        private void NavigateNextHeading()
+        private bool IsEditableTextInputElement(AutomationElement elem)
+        {
+            if (elem == null) return false;
+            try
+            {
+                ControlType ct = elem.Current.ControlType;
+                string role = (elem.Current.LocalizedControlType ?? "").ToLowerInvariant();
+                string cls = (elem.Current.ClassName ?? "").ToLowerInvariant();
+
+                if (elem.Current.IsPassword) return true;
+
+                if (ct == ControlType.Edit)
+                {
+                    object vpObj;
+                    if (elem.TryGetCurrentPattern(ValuePattern.Pattern, out vpObj))
+                    {
+                        ValuePattern vp = (ValuePattern)vpObj;
+                        if (vp.Current.IsReadOnly) return false;
+                    }
+                    return true;
+                }
+
+                if (ct == ControlType.ComboBox)
+                {
+                    object vpObj;
+                    if (elem.TryGetCurrentPattern(ValuePattern.Pattern, out vpObj))
+                    {
+                        ValuePattern vp = (ValuePattern)vpObj;
+                        return !vp.Current.IsReadOnly;
+                    }
+                }
+
+                if (role.Contains("編集") || role.Contains("テキスト ボックス") || role.Contains("入力") || cls.Contains("textbox") || cls.Contains("textarea"))
+                {
+                    object vpObj;
+                    if (elem.TryGetCurrentPattern(ValuePattern.Pattern, out vpObj))
+                    {
+                        ValuePattern vp = (ValuePattern)vpObj;
+                        if (vp.Current.IsReadOnly) return false;
+                    }
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        public void ToggleBrowseFocusMode()
+        {
+            SetBrowseOrFocusMode(!_isBrowseMode, announce: true, reason: null);
+        }
+
+        private void SetBrowseOrFocusMode(bool browseMode, bool announce, string reason)
+        {
+            bool changed = (_isBrowseMode != browseMode);
+            _isBrowseMode = browseMode;
+
+            try
+            {
+                if (this.IsHandleCreated && !this.IsDisposed)
+                {
+                    this.BeginInvoke((MethodInvoker)delegate
+                    {
+                        _lblStatus.Text = string.Format("状態: {0} (漢字詳細辞書 {1}字 + H見出し/Lリスト/Kリンク/Bボタン/Rランドマーク + 自動更新)",
+                            _isBrowseMode ? "ブラウズモード [閲覧・単キー移動]" : "フォーカスモード [文字入力可能]",
+                            _kanjiDic.Count);
+                        _lblStatus.ForeColor = _isBrowseMode ? Color.FromArgb(120, 255, 180) : Color.FromArgb(255, 210, 110);
+                    });
+                }
+            }
+            catch { }
+
+            if (changed || announce)
+            {
+                if (_isBrowseMode)
+                {
+                    // Descending 2-tone chime for Browse Mode
+                    PlaySynthesizedChordSequence(new double[] { 783.99, 523.25 }, new int[] { 45, 70 }, 0.5f);
+                    if (announce)
+                    {
+                        string msg = !string.IsNullOrEmpty(reason)
+                            ? reason
+                            : "ブラウズモード（文字を打てない閲覧場所です。上下矢印で行移動、Hで見出し、Lでリスト、Kでリンク、Bでボタン、Rでランドマーク、Eで文字入力欄へ移動します）";
+                        SpeakMultilingual(msg, interrupt: true);
+                    }
+                }
+                else
+                {
+                    // Ascending 2-tone chime for Focus Mode (Editable Input)
+                    PlaySynthesizedChordSequence(new double[] { 523.25, 880.0 }, new int[] { 45, 75 }, 0.5f);
+                    if (announce)
+                    {
+                        string msg = !string.IsNullOrEmpty(reason)
+                            ? reason
+                            : "フォーカスモード（ここは文字を打てる入力欄です。Escapeキーでブラウズモードに戻ります）";
+                        SpeakMultilingual(msg, interrupt: true);
+                    }
+                }
+            }
+        }
+
+        private void RebuildVirtualBufferForForegroundWindow(IntPtr fg)
+        {
+            _virtualLines.Clear();
+            _virtualBufferWindowHandle = fg;
+            _virtualBufferBuiltTime = DateTime.Now;
+
+            if (fg == IntPtr.Zero) return;
+            try
+            {
+                AutomationElement root = AutomationElement.FromHandle(fg);
+                if (root == null) return;
+
+                string winTitle = (root.Current.Name ?? "").Trim();
+                if (!string.IsNullOrEmpty(winTitle))
+                {
+                    _virtualLines.Add(new VirtualBufferEntry
+                    {
+                        Text = "ウィンドウ: " + winTitle,
+                        RoleTag = "ウィンドウ",
+                        IsEditable = false,
+                        Element = root
+                    });
+                }
+
+                AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                if (all == null) return;
+
+                HashSet<string> recentSeen = new HashSet<string>();
+                int count = Math.Min(all.Count, 450);
+                for (int i = 0; i < count; i++)
+                {
+                    try
+                    {
+                        AutomationElement el = all[i];
+                        ControlType ct = el.Current.ControlType;
+                        string role = (el.Current.LocalizedControlType ?? "").Trim();
+                        string roleLower = role.ToLowerInvariant();
+                        string cls = (el.Current.ClassName ?? "").ToLowerInvariant();
+                        string name = (el.Current.Name ?? "").Trim();
+
+                        // Also extract ValuePattern or TextPattern text if Name is empty
+                        if (string.IsNullOrEmpty(name))
+                        {
+                            object vpObj;
+                            if (el.TryGetCurrentPattern(ValuePattern.Pattern, out vpObj))
+                            {
+                                name = (((ValuePattern)vpObj).Current.Value ?? "").Trim();
+                            }
+                            else
+                            {
+                                object tpObj;
+                                if (el.TryGetCurrentPattern(TextPattern.Pattern, out tpObj))
+                                {
+                                    name = (((TextPattern)tpObj).DocumentRange.GetText(1000) ?? "").Trim();
+                                }
+                            }
+                        }
+
+                        if (string.IsNullOrWhiteSpace(name)) continue;
+
+                        bool isEdit = IsEditableTextInputElement(el);
+                        string prefix = "";
+                        if (ct == ControlType.Header || roleLower.Contains("見出し") || roleLower.Contains("heading") || cls.Contains("heading"))
+                            prefix = "見出し: ";
+                        else if (ct == ControlType.Hyperlink || roleLower.Contains("リンク") || roleLower.Contains("link"))
+                            prefix = "リンク: ";
+                        else if (ct == ControlType.Button || roleLower.Contains("ボタン") || roleLower.Contains("button"))
+                            prefix = "ボタン: ";
+                        else if (ct == ControlType.List || ct == ControlType.ListItem || roleLower.Contains("リスト") || roleLower.Contains("list"))
+                            prefix = "リスト項目: ";
+                        else if (isEdit)
+                            prefix = "文字入力欄（文字を打てます）: ";
+                        else if (ct == ControlType.Group || roleLower.Contains("ランドマーク") || roleLower.Contains("領域") || roleLower.Contains("region") || roleLower.Contains("navigation") || roleLower.Contains("main"))
+                            prefix = "ランドマーク: ";
+
+                        string[] rawLines = name.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        foreach (string rawLine in rawLines)
+                        {
+                            string cleanLine = rawLine.Trim();
+                            if (string.IsNullOrEmpty(cleanLine)) continue;
+                            if (recentSeen.Contains(cleanLine)) continue;
+                            recentSeen.Add(cleanLine);
+
+                            _virtualLines.Add(new VirtualBufferEntry
+                            {
+                                Text = prefix + cleanLine,
+                                RoleTag = role,
+                                IsEditable = isEdit,
+                                Element = el
+                            });
+                            prefix = ""; // Only prefix first line of a multi-line element
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
+        private void StepVirtualBufferLine(int delta)
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return;
+
+                if (fg != _virtualBufferWindowHandle || _virtualLines.Count == 0 || (DateTime.Now - _virtualBufferBuiltTime).TotalSeconds > 6.0)
+                {
+                    RebuildVirtualBufferForForegroundWindow(fg);
+                }
+
+                if (_virtualLines.Count == 0)
+                {
+                    SpeakMultilingual("この画面に読み上げ可能なテキスト行が見つかりません。", interrupt: true);
+                    return;
+                }
+
+                _virtualLineIndex += delta;
+                if (_virtualLineIndex < 0)
+                {
+                    _virtualLineIndex = 0;
+                    PlayFocusChime(0.2f, 0.1f);
+                    SpeakMultilingual("先頭行: " + _virtualLines[0].Text, interrupt: true);
+                    return;
+                }
+                if (_virtualLineIndex >= _virtualLines.Count)
+                {
+                    _virtualLineIndex = _virtualLines.Count - 1;
+                    PlayFocusChime(0.8f, 0.9f);
+                    SpeakMultilingual("最終行: " + _virtualLines[_virtualLineIndex].Text, interrupt: true);
+                    return;
+                }
+
+                VirtualBufferEntry entry = _virtualLines[_virtualLineIndex];
+                if (entry.Element != null)
+                {
+                    try
+                    {
+                        object spObj;
+                        if (entry.Element.TryGetCurrentPattern(ScrollItemPattern.Pattern, out spObj))
+                        {
+                            ((ScrollItemPattern)spObj).ScrollIntoView();
+                        }
+                    }
+                    catch { }
+                }
+
+                PlayFocusChime(0.5f, (float)_virtualLineIndex / Math.Max(1, _virtualLines.Count));
+                SpeakMultilingual(entry.Text, interrupt: true);
+            }
+            catch { }
+        }
+
+        private void NavigateByElementRole(string roleKind, bool reverse)
         {
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -1339,68 +1674,124 @@ namespace KapamilyaSerenaWindows
                     AutomationElement root = AutomationElement.FromHandle(fg);
                     if (root == null) return;
 
-                    AutomationElementCollection all = root.FindAll(TreeScope.Subtree, Condition.TrueCondition);
-                    List<AutomationElement> headings = new List<AutomationElement>();
-                    foreach (AutomationElement el in all)
+                    AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                    if (all == null) return;
+
+                    List<AutomationElement> matches = new List<AutomationElement>();
+                    int maxScan = Math.Min(all.Count, 500);
+                    for (int i = 0; i < maxScan; i++)
                     {
                         try
                         {
+                            AutomationElement el = all[i];
+                            ControlType ct = el.Current.ControlType;
                             string role = (el.Current.LocalizedControlType ?? "").ToLowerInvariant();
                             string cls = (el.Current.ClassName ?? "").ToLowerInvariant();
                             string name = (el.Current.Name ?? "").Trim();
-                            if (!string.IsNullOrEmpty(name) &&
-                                (el.Current.ControlType == ControlType.Header || role.Contains("見出し") || role.Contains("heading") || cls.Contains("heading")))
+
+                            bool isMatch = false;
+                            if (roleKind == "heading")
                             {
-                                headings.Add(el);
+                                isMatch = !string.IsNullOrEmpty(name) &&
+                                          (ct == ControlType.Header || role.Contains("見出し") || role.Contains("heading") || cls.Contains("heading"));
+                            }
+                            else if (roleKind == "list")
+                            {
+                                isMatch = !string.IsNullOrEmpty(name) &&
+                                          (ct == ControlType.List || ct == ControlType.ListItem || role.Contains("リスト") || role.Contains("list"));
+                            }
+                            else if (roleKind == "link")
+                            {
+                                isMatch = !string.IsNullOrEmpty(name) &&
+                                          (ct == ControlType.Hyperlink || role.Contains("リンク") || role.Contains("link"));
+                            }
+                            else if (roleKind == "button")
+                            {
+                                isMatch = !string.IsNullOrEmpty(name) &&
+                                          (ct == ControlType.Button || role.Contains("ボタン") || role.Contains("button"));
+                            }
+                            else if (roleKind == "landmark")
+                            {
+                                isMatch = !string.IsNullOrEmpty(name) &&
+                                          (ct == ControlType.Group || ct == ControlType.Pane ||
+                                           role.Contains("ランドマーク") || role.Contains("領域") || role.Contains("region") ||
+                                           role.Contains("navigation") || role.Contains("main") || role.Contains("banner") || role.Contains("ナビゲーション"));
+                            }
+                            else if (roleKind == "edit")
+                            {
+                                isMatch = IsEditableTextInputElement(el);
+                            }
+
+                            if (isMatch)
+                            {
+                                matches.Add(el);
                             }
                         }
                         catch { }
                     }
 
-                    if (headings.Count == 0)
+                    string jpLabel = roleKind == "heading" ? "見出し" :
+                                     roleKind == "list" ? "リスト" :
+                                     roleKind == "link" ? "リンク" :
+                                     roleKind == "button" ? "ボタン" :
+                                     roleKind == "landmark" ? "ランドマーク" : "文字入力欄";
+
+                    if (matches.Count == 0)
                     {
-                        SpeakMultilingual("この画面に見出しはありません。", interrupt: true);
+                        PlayFocusChime(0.5f, 0.85f);
+                        SpeakMultilingual("この画面に" + jpLabel + "はありません。", interrupt: true);
                         return;
                     }
-                    _headingBrowseIndex = (_headingBrowseIndex + 1) % headings.Count;
-                    AutomationElement target = headings[_headingBrowseIndex];
+
+                    int idx = 0;
+                    int step = reverse ? -1 : 1;
+                    if (roleKind == "heading") { _headingBrowseIndex = (_headingBrowseIndex + step + matches.Count) % matches.Count; idx = _headingBrowseIndex; }
+                    else if (roleKind == "list") { _listBrowseIndex = (_listBrowseIndex + step + matches.Count) % matches.Count; idx = _listBrowseIndex; }
+                    else if (roleKind == "link") { _linkBrowseIndex = (_linkBrowseIndex + step + matches.Count) % matches.Count; idx = _linkBrowseIndex; }
+                    else if (roleKind == "button") { _buttonBrowseIndex = (_buttonBrowseIndex + step + matches.Count) % matches.Count; idx = _buttonBrowseIndex; }
+                    else if (roleKind == "landmark") { _landmarkBrowseIndex = (_landmarkBrowseIndex + step + matches.Count) % matches.Count; idx = _landmarkBrowseIndex; }
+                    else if (roleKind == "edit") { _editBrowseIndex = (_editBrowseIndex + step + matches.Count) % matches.Count; idx = _editBrowseIndex; }
+
+                    AutomationElement target = matches[idx];
+                    try
+                    {
+                        object spObj;
+                        if (target.TryGetCurrentPattern(ScrollItemPattern.Pattern, out spObj))
+                        {
+                            ((ScrollItemPattern)spObj).ScrollIntoView();
+                        }
+                    }
+                    catch { }
                     try { target.SetFocus(); } catch { }
-                    PlayFocusChime(0.5f, 0.3f);
-                    SpeakMultilingual(string.Format("見出し ({0}/{1}): {2}", _headingBrowseIndex + 1, headings.Count, target.Current.Name), interrupt: true);
+
+                    string targetName = (target.Current.Name ?? "").Trim();
+                    if (string.IsNullOrEmpty(targetName)) targetName = jpLabel;
+
+                    if (roleKind == "edit")
+                    {
+                        SetBrowseOrFocusMode(browseMode: false, announce: false, reason: null);
+                        PlaySynthesizedChordSequence(new double[] { 523.25, 880.0 }, new int[] { 45, 75 }, 0.5f);
+                        SpeakMultilingual(string.Format("文字入力欄 ({0}/{1}): {2} — フォーカスモード、ここに文字を入力できます。", idx + 1, matches.Count, targetName), interrupt: true);
+                    }
+                    else
+                    {
+                        SetBrowseOrFocusMode(browseMode: true, announce: false, reason: null);
+                        PlayFocusChime(0.5f, 0.3f);
+                        SpeakMultilingual(string.Format("{0} ({1}/{2}): {3}（閲覧モード）", jpLabel, idx + 1, matches.Count, targetName), interrupt: true);
+                    }
                 }
                 catch { }
             });
         }
 
+        private void NavigateNextHeading()
+        {
+            NavigateByElementRole("heading", reverse: false);
+        }
+
         private void NavigateNextInteractiveControl()
         {
-            ThreadPool.QueueUserWorkItem(_ =>
-            {
-                try
-                {
-                    IntPtr fg = GetForegroundWindow();
-                    if (fg == IntPtr.Zero) return;
-                    AutomationElement root = AutomationElement.FromHandle(fg);
-                    if (root == null) return;
-
-                    Condition cond = new OrCondition(
-                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
-                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Hyperlink),
-                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)
-                    );
-                    AutomationElementCollection controls = root.FindAll(TreeScope.Descendants, cond);
-                    if (controls == null || controls.Count == 0)
-                    {
-                        SpeakMultilingual("ボタンやリンクが見つかりません。", interrupt: true);
-                        return;
-                    }
-                    _buttonBrowseIndex = (_buttonBrowseIndex + 1) % controls.Count;
-                    AutomationElement target = controls[_buttonBrowseIndex];
-                    try { target.SetFocus(); } catch { }
-                    AnnounceAutomationElement(target, includeSpatialZone: true);
-                }
-                catch { }
-            });
+            NavigateByElementRole("button", reverse: false);
         }
 
         private void ReadAllActiveWindowFromTop()
@@ -1411,32 +1802,18 @@ namespace KapamilyaSerenaWindows
                 {
                     IntPtr fg = GetForegroundWindow();
                     if (fg == IntPtr.Zero) return;
-                    AutomationElement root = AutomationElement.FromHandle(fg);
-                    if (root == null) return;
+                    RebuildVirtualBufferForForegroundWindow(fg);
 
-                    List<string> texts = new List<string>();
-                    string rootTitle = (root.Current.Name ?? "").Trim();
-                    if (!string.IsNullOrEmpty(rootTitle)) texts.Add("ウィンドウ: " + rootTitle);
-
-                    AutomationElementCollection children = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
-                    int limit = Math.Min(children.Count, 80);
-                    for (int i = 0; i < limit; i++)
-                    {
-                        try
-                        {
-                            string n = (children[i].Current.Name ?? "").Trim();
-                            if (!string.IsNullOrEmpty(n) && !texts.Contains(n))
-                            {
-                                texts.Add(n);
-                            }
-                        }
-                        catch { }
-                    }
-
-                    if (texts.Count == 0)
+                    if (_virtualLines.Count == 0)
                     {
                         SpeakMultilingual("読み上げるテキストが見つかりません。", interrupt: true);
                         return;
+                    }
+                    List<string> texts = new List<string>();
+                    int limit = Math.Min(_virtualLines.Count, 80);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        texts.Add(_virtualLines[i].Text);
                     }
                     PlayFocusChime(0.5f, 0.2f);
                     SpeakMultilingual("全文読み上げ: " + string.Join("。 ", texts), interrupt: true);
@@ -1512,13 +1889,26 @@ namespace KapamilyaSerenaWindows
             string name = (elem.Current.Name ?? "").Trim();
             string role = (elem.Current.LocalizedControlType ?? "").Trim();
             string cls = (elem.Current.ClassName ?? "").ToLowerInvariant();
-            string autoId = (elem.Current.AutomationId ?? "").ToLowerInvariant();
+            ControlType ct = elem.Current.ControlType;
             bool isPassword = elem.Current.IsPassword;
 
-            // Detect PIN / Password / Windows Hello fields
-            bool isPinField = isPassword || autoId.Contains("pin") || autoId.Contains("password") ||
-                              name.Contains("PIN") || name.Contains("暗証番号") || name.Contains("パスワード");
-            _isCurrentlyPasswordOrPinField = isPinField;
+            // Strict PIN / Password Input Box check: ONLY true when IsPassword is true on an actual Edit/Custom input control!
+            // Never false-trigger on headings or chat text in Antigravity that happen to contain the word "PIN"!
+            bool isActualPasswordOrPinInput = isPassword && (ct == ControlType.Edit || ct == ControlType.Custom);
+            _isCurrentlyPasswordOrPinField = isActualPasswordOrPinInput;
+
+            // Automatically detect whether this element can accept text input (Focus Mode) or not (Browse Mode)
+            bool isEditable = IsEditableTextInputElement(elem);
+            bool modeChanged = false;
+            if (!includeSpatialZone)
+            {
+                bool targetBrowseMode = !isEditable;
+                if (_isBrowseMode != targetBrowseMode)
+                {
+                    modeChanged = true;
+                    SetBrowseOrFocusMode(targetBrowseMode, announce: false, reason: null);
+                }
+            }
 
             if (!string.IsNullOrEmpty(name))
             {
@@ -1546,18 +1936,24 @@ namespace KapamilyaSerenaWindows
                 }
             }
 
-            if (isPinField && (name.Contains("PIN") || autoId.Contains("pin")))
+            if (isActualPasswordOrPinInput)
             {
-                parts.Add("PINコード入力欄、PINを入力してください");
-            }
-            else if (name.Contains("Windows Hello") || name.Contains("顔認証") || name.Contains("指紋"))
-            {
-                parts.Add("Windows Hello 生体認証: " + name);
+                parts.Add("保護されたパスワード・PIN入力欄、フォーカスモード（文字を入力できます）");
             }
             else
             {
                 if (!string.IsNullOrEmpty(name)) parts.Add(name);
                 if (!string.IsNullOrEmpty(role)) parts.Add(role);
+
+                // Tell the user clearly whether this place accepts typing or is read-only browse mode
+                if (isEditable)
+                {
+                    parts.Add(modeChanged ? "フォーカスモードに切り替わりました（文字を入力できます）" : "文字入力可能");
+                }
+                else if (modeChanged)
+                {
+                    parts.Add("ブラウズモードに切り替わりました（文字入力不可・閲覧モード）");
+                }
             }
 
             // If this is an IME candidate or single kanji/short word in a candidate list, append Kanji detailed reading!
@@ -1665,9 +2061,11 @@ namespace KapamilyaSerenaWindows
                 string zone = EstimateScreenPositionLabel(rect);
                 string name = (elem.Current.Name ?? "名称なし").Trim();
                 string role = (elem.Current.LocalizedControlType ?? "要素").Trim();
+                bool isEdit = IsEditableTextInputElement(elem);
+                string modeDesc = isEdit ? "文字を入力できる場所（フォーカスモード）" : "文字を打てない閲覧場所（ブラウズモード）";
                 string visual = AnalyzeCroppedBitmapDescription(rect);
-                string msg = string.Format("現在位置は{0}、要素は「{1}」（{2}）です。視覚特徴: {3}",
-                    zone, name, role, string.IsNullOrEmpty(visual) ? "標準UI要素" : visual);
+                string msg = string.Format("現在位置は{0}、要素は「{1}」（{2}）、ここは{3}です。視覚特徴: {4}",
+                    zone, name, role, modeDesc, string.IsNullOrEmpty(visual) ? "標準UI要素" : visual);
                 PlayFocusChime(0.5f, 0.5f);
                 SpeakMultilingual(msg, interrupt: true);
             }
@@ -1675,7 +2073,153 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 9. Smart Screen Summary & Status Report
+        // 9. Auto-Updater Engine (GitHub Repository Auto-Fetch & Self-Installer)
+        // ====================================================================
+        public void CheckAndInstallUpdateAsync(bool manualTrigger)
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                if (manualTrigger)
+                {
+                    PlayFocusChime(0.5f, 0.4f);
+                    SpeakMultilingual("GitHub リポジトリから最新バージョンの確認を開始します...", interrupt: true);
+                }
+
+                string remoteVersion = null;
+                string downloadUrl = GITHUB_RAW_EXE_URL;
+
+                using (WebClient wc = new WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "KapamilyaSerenaWindows-AutoUpdater/" + CURRENT_VERSION);
+                    wc.Encoding = Encoding.UTF8;
+
+                    // 1. Check raw version.txt on main branch first
+                    try
+                    {
+                        string vTxt = wc.DownloadString(GITHUB_RAW_VERSION_URL + "?t=" + DateTime.UtcNow.Ticks);
+                        if (!string.IsNullOrWhiteSpace(vTxt))
+                        {
+                            remoteVersion = vTxt.Trim().TrimStart('v', 'V');
+                        }
+                    }
+                    catch { }
+
+                    // 2. Fallback: Check GitHub Releases latest API
+                    if (string.IsNullOrEmpty(remoteVersion))
+                    {
+                        try
+                        {
+                            string json = wc.DownloadString(GITHUB_RELEASE_API);
+                            Match mTag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"");
+                            if (mTag.Success) remoteVersion = mTag.Groups[1].Value.Trim();
+
+                            Match mUrl = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*KapamilyaSerena\\.exe)\"");
+                            if (mUrl.Success) downloadUrl = mUrl.Groups[1].Value.Trim();
+                        }
+                        catch { }
+                    }
+
+                    if (string.IsNullOrEmpty(remoteVersion))
+                    {
+                        if (manualTrigger)
+                        {
+                            SpeakMultilingual("現在オフラインか、リポジトリに接続できませんでした。現在のバージョン v" + CURRENT_VERSION + " でそのままご利用いただけます。", interrupt: true);
+                        }
+                        return;
+                    }
+
+                    bool isNewer = IsRemoteVersionNewer(remoteVersion, CURRENT_VERSION);
+                    if (!isNewer && !manualTrigger)
+                    {
+                        return;
+                    }
+
+                    if (!isNewer && manualTrigger)
+                    {
+                        SpeakMultilingual("現在のバージョン v" + CURRENT_VERSION + " は最新です。念のためリポジトリから最新バイナリを再取得して自動上書きインストールします。", interrupt: true);
+                    }
+                    else
+                    {
+                        PlaySerenaStartupChime();
+                        SpeakMultilingual("新しいバージョン v" + remoteVersion + " が見つかりました！リポジトリから自動ダウンロードしてインストールします。", interrupt: true);
+                    }
+
+                    string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KapamilyaSerena");
+                    Directory.CreateDirectory(installDir);
+                    string targetExe = Path.Combine(installDir, "KapamilyaSerena.exe");
+                    string tempNewExe = Path.Combine(installDir, "KapamilyaSerena.update.exe");
+
+                    wc.DownloadFile(downloadUrl, tempNewExe);
+
+                    // Verify valid Windows PE header ("MZ") and reasonable size
+                    FileInfo fi = new FileInfo(tempNewExe);
+                    if (!fi.Exists || fi.Length < 50000)
+                    {
+                        if (manualTrigger) SpeakMultilingual("ダウンロードされた更新ファイルが不完全なため、更新を中止しました。", interrupt: true);
+                        return;
+                    }
+                    byte[] header = new byte[2];
+                    using (FileStream fs = File.OpenRead(tempNewExe))
+                    {
+                        fs.Read(header, 0, 2);
+                    }
+                    if (header[0] != (byte)'M' || header[1] != (byte)'Z')
+                    {
+                        if (manualTrigger) SpeakMultilingual("更新ファイルの署名検証に失敗したため、更新を中止しました。", interrupt: true);
+                        return;
+                    }
+
+                    // Write atomic updater batch script to replace KapamilyaSerena.exe and restart
+                    string batPath = Path.Combine(installDir, "apply_update.bat");
+                    string batContent = string.Format(
+                        "@echo off\r\n" +
+                        "timeout /t 2 /nobreak >nul\r\n" +
+                        "move /y \"{0}\" \"{1}\" >nul 2>&1\r\n" +
+                        "start \"\" \"{1}\"\r\n" +
+                        "del \"%~f0\" >nul 2>&1\r\n",
+                        tempNewExe, targetExe);
+                    File.WriteAllText(batPath, batContent, Encoding.Default);
+
+                    SpeakMultilingual("最新版のダウンロードが完了しました。自動インストールして再起動します！", interrupt: true);
+                    Thread.Sleep(2200);
+
+                    ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c \"" + batPath + "\"")
+                    {
+                        CreateNoWindow = true,
+                        UseShellExecute = false,
+                        WorkingDirectory = installDir
+                    };
+                    Process.Start(psi);
+                    Application.Exit();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Auto-Updater warning: " + ex.Message);
+                if (manualTrigger)
+                {
+                    SpeakMultilingual("自動更新チェック中に通信エラーが発生しました。現在のバージョン v" + CURRENT_VERSION + " は正常に稼働しています。", interrupt: true);
+                }
+            }
+        }
+
+        private static bool IsRemoteVersionNewer(string remoteVer, string localVer)
+        {
+            try
+            {
+                Version r = new Version(remoteVer.Trim().TrimStart('v', 'V'));
+                Version l = new Version(localVer.Trim().TrimStart('v', 'V'));
+                return r > l;
+            }
+            catch
+            {
+                return !string.Equals(remoteVer, localVer, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        // ====================================================================
+        // 10. Smart Screen Summary & Status Report
         // ====================================================================
         private void AnnounceSmartScreenSummary()
         {
@@ -1692,6 +2236,7 @@ namespace KapamilyaSerenaWindows
                     AutomationElement focused = AutomationElement.FocusedElement;
                     string focusName = focused != null ? (focused.Current.Name ?? "") : "";
                     string focusRole = focused != null ? (focused.Current.LocalizedControlType ?? "") : "";
+                    bool isEdit = IsEditableTextInputElement(focused);
 
                     int btnCount = 0, editCount = 0;
                     try
@@ -1706,8 +2251,10 @@ namespace KapamilyaSerenaWindows
                     catch { }
 
                     string summary = string.Format(
-                        "Kapamilya AI 画面要約: 現在のウィンドウは「{0}」、ボタン{1}個、入力欄{2}個があります。フォーカス中の項目は「{3}」（{4}）です。",
+                        "Kapamilya AI 画面要約: 現在のウィンドウは「{0}」、モードは{1}（{2}）、ボタン{3}個、文字入力欄{4}個があります。フォーカス中の項目は「{5}」（{6}）です。",
                         winTitle,
+                        _isBrowseMode ? "ブラウズモード" : "フォーカスモード",
+                        isEdit ? "文字を入力できます" : "閲覧専用・Hで見出し、Lでリスト、Kでリンク、Bでボタン、Rでランドマーク、上下矢印で行移動",
                         btnCount,
                         editCount,
                         string.IsNullOrEmpty(focusName) ? "なし" : focusName,
@@ -1726,14 +2273,15 @@ namespace KapamilyaSerenaWindows
             int batteryPct = (int)(ps.BatteryLifePercent * 100);
             string chargeStr = ps.PowerLineStatus == PowerLineStatus.Online ? "充電中" : "バッテリー駆動";
             string nowStr = DateTime.Now.ToString("H時m分");
-            string msg = string.Format("現在時刻は{0}、バッテリー残量は{1}パーセント（{2}）、漢字詳細辞書{3}字ロード済み、Kapamilya Serena v2.0 スタンドアローン正常稼働中です。",
-                nowStr, batteryPct, chargeStr, _kanjiDic.Count);
+            string modeStr = _isBrowseMode ? "ブラウズモード（閲覧・単キーナビ有効）" : "フォーカスモード（文字入力可能）";
+            string msg = string.Format("現在時刻は{0}、バッテリー残量は{1}パーセント（{2}）、現在のモードは{3}、漢字詳細辞書{4}字ロード済み、Kapamilya Serena v{5} 正常稼働中です。",
+                nowStr, batteryPct, chargeStr, modeStr, _kanjiDic.Count, CURRENT_VERSION);
             PlayFocusChime(0.5f, 0.5f);
             SpeakMultilingual(msg, interrupt: true);
         }
 
         // ====================================================================
-        // 10. Global Hotkeys Registration & Handling
+        // 11. Global Hotkeys Registration & Handling
         // ====================================================================
         private void RegisterGlobalHotkeys()
         {
@@ -1750,6 +2298,8 @@ namespace KapamilyaSerenaWindows
             RegisterHotKey(h, HK_NEXT_HEADING, MOD_CONTROL | MOD_SHIFT, (uint)Keys.H);
             RegisterHotKey(h, HK_NEXT_BUTTON, MOD_CONTROL | MOD_SHIFT, (uint)Keys.B);
             RegisterHotKey(h, HK_READ_ALL, MOD_CONTROL | MOD_SHIFT, (uint)Keys.R);
+            RegisterHotKey(h, HK_TOGGLE_MODE, MOD_CONTROL | MOD_SHIFT, (uint)Keys.M);
+            RegisterHotKey(h, HK_AUTO_UPDATE, MOD_CONTROL | MOD_SHIFT, (uint)Keys.A);
         }
 
         private void UnregisterAllHotkeys()
@@ -1767,6 +2317,8 @@ namespace KapamilyaSerenaWindows
             UnregisterHotKey(h, HK_NEXT_HEADING);
             UnregisterHotKey(h, HK_NEXT_BUTTON);
             UnregisterHotKey(h, HK_READ_ALL);
+            UnregisterHotKey(h, HK_TOGGLE_MODE);
+            UnregisterHotKey(h, HK_AUTO_UPDATE);
         }
 
         protected override void WndProc(ref Message m)
@@ -1822,6 +2374,12 @@ namespace KapamilyaSerenaWindows
                         break;
                     case HK_READ_ALL:
                         ReadAllActiveWindowFromTop();
+                        break;
+                    case HK_TOGGLE_MODE:
+                        ToggleBrowseFocusMode();
+                        break;
+                    case HK_AUTO_UPDATE:
+                        ThreadPool.QueueUserWorkItem(_ => CheckAndInstallUpdateAsync(manualTrigger: true));
                         break;
                 }
             }
