@@ -8,12 +8,14 @@ package_release:
   script:
     - apk add --no-cache zip
     - mkdir -p dist
-    - cp -r KapamilyaSerena.exe jtalk README.md dist/ 2>/dev/null || true
+    - cp -r KapamilyaSerena.exe Kapamilya-Serena-Windows-Setup.exe LICENSE README.md version.txt dist/ 2>/dev/null || true
     - zip -r KapamilyaSerena-Windows-Portable.zip dist/
   artifacts:
-    name: "KapamilyaSerena-Windows-${CI_COMMIT_SHORT_SHA}"
+    name: "KapamilyaSerena-Windows-v4.0.0-${CI_COMMIT_SHORT_SHA}"
     paths:
       - KapamilyaSerena.exe
+      - Kapamilya-Serena-Windows-Setup.exe
+      - LICENSE
       - KapamilyaSerena-Windows-Portable.zip
     expire_in: 1 year
   rules:
