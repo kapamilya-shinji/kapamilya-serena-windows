@@ -3592,10 +3592,11 @@ namespace KapamilyaSerenaWindows
                 bool isEdit = IsEditableTextInputElement(elem);
                 string modeDesc = isEdit ? "文字を入力できる場所（フォーカスモード）" : "文字を打てない閲覧場所（ブラウズモード）";
                 string visual = AnalyzeCroppedBitmapDescription(rect);
-                string msg = string.Format("現在位置は{0}、要素は「{1}」（{2}）、ここは{3}です。視覚特徴: {4}",
+                string baseContext = string.Format("位置:{0} / 要素:「{1}」({2}) / モード:{3} / 視覚特徴:{4}",
                     zone, name, role, modeDesc, string.IsNullOrEmpty(visual) ? "標準UI要素" : visual);
+                string gemma4NaturalDesc = QueryGemma4DeepMind("EmbeddingGemma 2 が理解したこの要素の位置・役割・視覚特徴を、全盲のユーザーに自然な日本語で説明してください。", baseContext);
                 PlayFocusChime(0.5f, 0.5f);
-                SpeakMultilingual(msg, interrupt: true);
+                SpeakMultilingual(gemma4NaturalDesc, interrupt: true);
             }
             catch { }
         }
@@ -4552,8 +4553,9 @@ namespace KapamilyaSerenaWindows
                         string.IsNullOrEmpty(focusName) ? "なし" : focusName,
                         string.IsNullOrEmpty(focusRole) ? "標準要素" : focusRole
                     );
+                    string gemma4Summary = QueryGemma4DeepMind("EmbeddingGemma 2 が抽出したこの画面構造を理解し、いま何の画面にいて何ができるかを全盲のユーザーに自然な日本語で要約して説明してください。", summary);
                     PlayFocusChime(0.5f, 0.3f);
-                    SpeakMultilingual(summary, interrupt: true);
+                    SpeakMultilingual(gemma4Summary, interrupt: true);
                 }
                 catch { }
             });
