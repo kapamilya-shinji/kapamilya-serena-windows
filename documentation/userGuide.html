@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kapamilya Serena for Windows v5.0.0 — 公式ユーザーガイド &amp; ショートカット一覧</title>
+<style>
+  body { background: #0A0E17; color: #FFFFFF; font-family: "Yu Gothic UI", "Meiryo", sans-serif; line-height: 1.8; max-width: 920px; margin: 0 auto; padding: 24px; }
+  h1, h2, h3 { color: #FFD700; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  th, td { border: 2px solid #8AB4F8; padding: 10px 14px; text-align: left; }
+  th { background: #162238; color: #FFD700; }
+  code { background: #1C2840; color: #78FFB4; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+  a { color: #8AB4F8; text-decoration: underline; }
+  a:focus { outline: 4px solid #FFD700; outline-offset: 3px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🇵🇭🤝🇯🇵 Kapamilya Serena for Windows v5.0.0 — 公式ユーザーガイド</h1>
+    <p><strong>Bayanihan • Magna Carta • Kapamilya</strong> — Powered by <strong>EmbeddingGemma 2 &amp; Gemma 4 (Developed by Google DeepMind)</strong></p>
+  </header>
+  <main>
+    <section aria-labelledby="sec-arch">
+      <h2 id="sec-arch">1. ソフトウェア階層構造とセキュアデスクトップ対応</h2>
+      <p>Kapamilya Serena for Windows は、Nullsoft Scriptable Install System (NSIS) インストーラーにより Kapamilya 音楽とともに <code>C:\Program Files\Kapamilya Serena</code> へ正式インストールされます。</p>
+      <ul>
+        <li><code>KapamilyaSerena.exe</code> — メイン・スクリーンリーダー本体</li>
+        <li><code>KapamilyaSerena_uiAccess.exe</code> — 管理者権限ウィンドウ（タスクマネージャー・レジストリエディター等）を読み上げる UIAccess 実行ファイル</li>
+        <li><code>KapamilyaSerena_Slave.exe</code> — セキュアデスクトップ（UAC ユーザーアカウント制御 / Winlogon / Windows セキュリティ認証画面）ブリッジ</li>
+        <li><code>documentation\README.txt</code> &amp; <code>userGuide.html</code> — オフライン公式ドキュメント</li>
+        <li><code>waves\</code> — Kapamilya インストーラー音楽・タガログ語挨拶・3D空間チャイム音源</li>
+        <li><code>dic\kanji_dic.txt</code> — JIS X 0208 漢字詳細読み辞書</li>
+        <li><code>uninstall.exe</code> — Windows「インストールされているアプリ」統合アンインストーラー</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="sec-keys">
+      <h2 id="sec-keys">2. Windows 深部階層・UAC・システムコンポーネント操作キー</h2>
+      <table>
+        <thead>
+          <tr><th>ショートカットキー</th><th>機能・動作</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>Ctrl + Shift + O</code></td><td>Windows 深部階層ツリー解剖（ルートからの構造パス・階層深さ・子要素数・プロセス名・Gemma 4 推論を読み上げ）</td></tr>
+          <tr><td><code>Alt + Shift + ↑ / ↓ / ← / →</code></td><td>オブジェクトナビゲーション（親階層 / 先頭の子階層 / 前の兄弟 / 次の兄弟へ移動）</td></tr>
+          <tr><td><code>Alt + Shift + Enter</code></td><td>現在のナビゲーションオブジェクトを実行（クリック / フォーカス移動）</td></tr>
+          <tr><td><code>Ctrl + Shift + F1</code></td><td>システムトレイ・通知領域（Wi-Fi・音量・バッテリー・時計・隠れたアイコン）を直接読み上げ</td></tr>
+          <tr><td><code>Ctrl + Shift + F2</code></td><td>タスクバーの実行中アプリケーション一覧を直接読み上げ</td></tr>
+          <tr><td><code>Ctrl + Shift + F3</code></td><td>Windows トースト通知・アクションセンターを直接読み上げ</td></tr>
+          <tr><td><code>Ctrl + Shift + F4</code></td><td>セキュアデスクトップ（UAC / Winlogon）・管理者ウィンドウ深層読み上げ</td></tr>
+          <tr><td><code>Ctrl + Alt + ↑ / ↓ / ← / →</code></td><td>テーブル（表・DataGrid）の行・列セル移動</td></tr>
+          <tr><td><code>Ctrl + Shift + N</code></td><td>次世代 5大AIスイート（自律操作エージェント・ダークパターン検閲・画面変化タイムマシン・音波グラフ・手順書記憶）</td></tr>
+          <tr><td><code>Ctrl + Shift + G</code></td><td>Kapamilya Kausap（Gemma 4 AI 対話＆画面質問ウィンドウ）</td></tr>
+          <tr><td><code>F7</code> / <code>Ctrl + Shift + F7</code></td><td>要素リストダイアログ（見出し・リンク・ボタン・フォーム一覧＆絞り込み検索）</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

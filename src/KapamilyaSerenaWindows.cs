@@ -335,9 +335,31 @@ namespace KapamilyaSerenaWindows
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool CloseDesktop(IntPtr hDesktop);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool GetUserObjectInformationW(IntPtr hObj, int nIndex, StringBuilder pvInfo, int nLength, out int lpnLengthNeeded);
+
         [DllImport("oleacc.dll")]
         private static extern int AccessibleObjectFromWindow(
             IntPtr hwnd, uint dwId, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object ppvObject);
+
+        private const int UOI_NAME = 2;
+        private const uint DESKTOP_READOBJECTS = 0x0001;
+        private const uint DESKTOP_SWITCHDESKTOP = 0x0100;
 
         private const uint WM_GETTEXT = 0x000D;
         private const uint OBJID_CLIENT = 0xFFFFFFFC;
@@ -395,6 +417,20 @@ namespace KapamilyaSerenaWindows
         private const int HK_READ_CLIPBOARD = 1018;  // Ctrl+Shift+C (NVDA+C 互換 クリップボード読み上げ)
         private const int HK_READ_WINDOW_BAR = 1019; // Ctrl+Shift+W (NVDA+T/End 互換 ウィンドウ＆ステータスバー読み上げ)
         private const int HK_NEXTGEN_AI_SUITE = 1020; // Ctrl+Shift+N (v5.0 5大次世代AIスイート)
+        private const int HK_DEEP_HIERARCHY = 1021;   // Ctrl+Shift+O (Windows深部階層ツリー＆MSAA/UIA構造解剖)
+        private const int HK_SYSTRAY_READER = 1022;   // Ctrl+Shift+F1 (システムトレイ・通知領域ダイレクト読み上げ)
+        private const int HK_TASKBAR_READER = 1023;   // Ctrl+Shift+F2 (タスクバー実行中アプリ一覧読み上げ)
+        private const int HK_TOAST_READER = 1024;     // Ctrl+Shift+F3 (トースト通知・アクションセンター読み上げ)
+        private const int HK_UAC_SECURE_DESK = 1025;  // Ctrl+Shift+F4 (セキュアデスクトップ・UAC・管理者ウィンドウ深層読み上げ)
+        private const int HK_OBJ_PARENT = 1026;       // Alt+Shift+Up (オブジェクトナビ: 親階層へ移動)
+        private const int HK_OBJ_CHILD = 1027;        // Alt+Shift+Down (オブジェクトナビ: 先頭の子要素へ移動)
+        private const int HK_OBJ_PREV = 1028;         // Alt+Shift+Left (オブジェクトナビ: 前の兄弟要素へ移動)
+        private const int HK_OBJ_NEXT = 1029;         // Alt+Shift+Right (オブジェクトナビ: 次の兄弟要素へ移動)
+        private const int HK_OBJ_ACTIVATE = 1030;     // Alt+Shift+Enter (オブジェクトナビ: 現在のナビオブジェクトを実行)
+        private const int HK_TABLE_UP = 1031;         // Ctrl+Alt+Up (テーブル上の行へ)
+        private const int HK_TABLE_DOWN = 1032;       // Ctrl+Alt+Down (テーブル下の行へ)
+        private const int HK_TABLE_LEFT = 1033;       // Ctrl+Alt+Left (テーブル左の列へ)
+        private const int HK_TABLE_RIGHT = 1034;      // Ctrl+Alt+Right (テーブル右の列へ)
 
         public const string CURRENT_VERSION = "5.0.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
@@ -2070,7 +2106,7 @@ namespace KapamilyaSerenaWindows
                 if (eventType == EVENT_SYSTEM_DESKTOPSWITCH)
                 {
                     PlayFocusChime(0.5f, 0.2f);
-                    SpeakMultilingual("セキュアデスクトップ（UAC または Windows セキュリティ画面）に切り替わりました。", interrupt: true);
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceSecureDesktopAndUacDeepStatus(triggeredBySwitch: true));
                     return;
                 }
 
@@ -4184,6 +4220,432 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
+        // 10.8. Deep Windows Hierarchy (Object Nav, Table 2D, SysTray, Taskbar, Toast, UAC & Secure Desktop)
+        // ====================================================================
+        private AutomationElement _navigatorObject = null;
+
+        public static string GetActiveInputDesktopName()
+        {
+            IntPtr hDesk = IntPtr.Zero;
+            try
+            {
+                hDesk = OpenInputDesktop(0, false, DESKTOP_READOBJECTS);
+                if (hDesk != IntPtr.Zero)
+                {
+                    StringBuilder sb = new StringBuilder(128);
+                    int needed = 0;
+                    if (GetUserObjectInformationW(hDesk, UOI_NAME, sb, sb.Capacity * 2, out needed))
+                    {
+                        string name = sb.ToString().Trim();
+                        if (!string.IsNullOrEmpty(name)) return name;
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                if (hDesk != IntPtr.Zero) CloseDesktop(hDesk);
+            }
+            return "Default";
+        }
+
+        public void NavigateObjectHierarchy(string direction)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    if (_navigatorObject == null)
+                    {
+                        _navigatorObject = AutomationElement.FocusedElement;
+                    }
+                    if (_navigatorObject == null)
+                    {
+                        IntPtr fg = GetForegroundWindow();
+                        if (fg != IntPtr.Zero) _navigatorObject = AutomationElement.FromHandle(fg);
+                    }
+                    if (_navigatorObject == null)
+                    {
+                        SpeakMultilingual("ナビゲーション対象のWindows階層オブジェクトがありません。", interrupt: true);
+                        return;
+                    }
+
+                    TreeWalker walker = TreeWalker.ControlViewWalker;
+                    AutomationElement target = null;
+                    string dirJa = "";
+
+                    if (direction == "parent")
+                    {
+                        target = walker.GetParent(_navigatorObject);
+                        dirJa = "親階層";
+                    }
+                    else if (direction == "firstChild")
+                    {
+                        target = walker.GetFirstChild(_navigatorObject);
+                        dirJa = "子階層（先頭）";
+                    }
+                    else if (direction == "prevSibling")
+                    {
+                        target = walker.GetPreviousSibling(_navigatorObject);
+                        dirJa = "前の兄弟階層";
+                    }
+                    else if (direction == "nextSibling")
+                    {
+                        target = walker.GetNextSibling(_navigatorObject);
+                        dirJa = "次の兄弟階層";
+                    }
+                    else if (direction == "activate")
+                    {
+                        string actName = ExtractElementNameWithMsaaAndGemma4SelfHealing(_navigatorObject);
+                        object invObj;
+                        if (_navigatorObject.TryGetCurrentPattern(InvokePattern.Pattern, out invObj))
+                        {
+                            ((InvokePattern)invObj).Invoke();
+                            SpeakMultilingual("階層オブジェクト実行：「" + actName + "」をクリックしました。", interrupt: true);
+                            return;
+                        }
+                        try { _navigatorObject.SetFocus(); } catch { }
+                        SpeakMultilingual("階層オブジェクト「" + actName + "」へシステムフォーカスを移動しました。", interrupt: true);
+                        return;
+                    }
+
+                    if (target == null)
+                    {
+                        PlayFocusChime(0.5f, 0.85f);
+                        SpeakMultilingual("これ以上 " + dirJa + " はありません（階層の端です）。", interrupt: true);
+                        return;
+                    }
+
+                    _navigatorObject = target;
+                    int depth = ComputeElementHierarchyDepth(target);
+                    string name = ExtractElementNameWithMsaaAndGemma4SelfHealing(target);
+                    if (string.IsNullOrEmpty(name)) name = "名称なしコンテナ";
+                    string role = (target.Current.LocalizedControlType ?? "要素").Trim();
+                    string cls = (target.Current.ClassName ?? "").Trim();
+
+                    PlayFocusChime(0.5f, Math.Max(0.15f, Math.Min(0.85f, depth * 0.1f)));
+                    SpeakMultilingual(string.Format("{0}（深さレベル {1}）：「{2}」（役割: {3}、クラス: {4}）",
+                        dirJa, depth, name, role, string.IsNullOrEmpty(cls) ? "標準" : cls), interrupt: true);
+                }
+                catch { }
+            });
+        }
+
+        private int ComputeElementHierarchyDepth(AutomationElement elem)
+        {
+            int depth = 0;
+            try
+            {
+                TreeWalker walker = TreeWalker.ControlViewWalker;
+                AutomationElement cur = elem;
+                while (cur != null && cur != AutomationElement.RootElement && depth < 25)
+                {
+                    cur = walker.GetParent(cur);
+                    depth++;
+                }
+            }
+            catch { }
+            return depth;
+        }
+
+        public void AnnounceDeepWindowsHierarchyInspector()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    AutomationElement target = _navigatorObject ?? AutomationElement.FocusedElement;
+                    if (target == null)
+                    {
+                        IntPtr fg = GetForegroundWindow();
+                        if (fg != IntPtr.Zero) target = AutomationElement.FromHandle(fg);
+                    }
+                    if (target == null)
+                    {
+                        SpeakMultilingual("解析対象のWindowsコンポーネントを取得できませんでした。", interrupt: true);
+                        return;
+                    }
+
+                    TreeWalker walker = TreeWalker.ControlViewWalker;
+                    List<string> chain = new List<string>();
+                    AutomationElement cur = target;
+                    int safety = 0;
+                    while (cur != null && safety < 14)
+                    {
+                        string n = ExtractElementNameWithMsaaAndGemma4SelfHealing(cur);
+                        string r = (cur.Current.LocalizedControlType ?? cur.Current.ClassName ?? "要素").Trim();
+                        chain.Add(string.IsNullOrEmpty(n) ? r : (r + "「" + (n.Length > 22 ? n.Substring(0, 22) : n) + "」"));
+                        if (cur == AutomationElement.RootElement) break;
+                        cur = walker.GetParent(cur);
+                        safety++;
+                    }
+                    chain.Reverse();
+
+                    int childCount = 0;
+                    AutomationElement ch = walker.GetFirstChild(target);
+                    while (ch != null && childCount < 50)
+                    {
+                        childCount++;
+                        ch = walker.GetNextSibling(ch);
+                    }
+
+                    int hwndVal = target.Current.NativeWindowHandle;
+                    uint pid = 0;
+                    string procName = "不明";
+                    if (hwndVal != 0)
+                    {
+                        GetWindowThreadProcessId((IntPtr)hwndVal, out pid);
+                        if (pid != 0)
+                        {
+                            try { procName = Process.GetProcessById((int)pid).ProcessName; } catch { }
+                        }
+                    }
+
+                    string pathStr = string.Join(" → ", chain);
+                    string msg = string.Format(
+                        "Windows深部階層ツリー解剖（EmbeddingGemma 2 & Gemma 4 解析）：プロセス「{0}」、階層深さレベル {1}、子要素 {2} 個。ルートからの構造パスは、{3} です。Alt+Shift+上下左右で親・子・兄弟階層を自在に移動できます。",
+                        procName, chain.Count, childCount, pathStr);
+                    PlayFocusChime(0.5f, 0.3f);
+                    SpeakMultilingual(msg, interrupt: true);
+                }
+                catch { }
+            });
+        }
+
+        public void NavigateTableCell(int rowDelta, int colDelta)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    AutomationElement cur = _navigatorObject ?? AutomationElement.FocusedElement;
+                    if (cur == null) return;
+
+                    object gipObj;
+                    if (cur.TryGetCurrentPattern(GridItemPattern.Pattern, out gipObj))
+                    {
+                        GridItemPattern gip = (GridItemPattern)gipObj;
+                        AutomationElement grid = gip.Current.ContainingGrid;
+                        int nextRow = gip.Current.Row + rowDelta;
+                        int nextCol = gip.Current.Column + colDelta;
+                        object gpObj;
+                        if (grid != null && grid.TryGetCurrentPattern(GridPattern.Pattern, out gpObj))
+                        {
+                            GridPattern gp = (GridPattern)gpObj;
+                            if (nextRow >= 0 && nextRow < gp.Current.RowCount && nextCol >= 0 && nextCol < gp.Current.ColumnCount)
+                            {
+                                AutomationElement cell = gp.GetItem(nextRow, nextCol);
+                                if (cell != null)
+                                {
+                                    _navigatorObject = cell;
+                                    try { cell.SetFocus(); } catch { }
+                                    string cellVal = ExtractElementNameWithMsaaAndGemma4SelfHealing(cell);
+                                    SpeakMultilingual(string.Format("行 {0}、列 {1}：{2}", nextRow + 1, nextCol + 1, string.IsNullOrEmpty(cellVal) ? "空白セル" : cellVal), interrupt: true);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                    SpeakMultilingual("現在位置はテーブル（表）のセルではないか、表の端に達しています。", interrupt: true);
+                }
+                catch { }
+            });
+        }
+
+        public void AnnounceSystemTrayIconsDirect()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    List<string> trayItems = new List<string>();
+                    IntPtr trayHwnd = FindWindow("Shell_TrayWnd", null);
+                    if (trayHwnd != IntPtr.Zero)
+                    {
+                        AutomationElement trayRoot = AutomationElement.FromHandle(trayHwnd);
+                        if (trayRoot != null)
+                        {
+                            AutomationElementCollection buttons = trayRoot.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+                            if (buttons != null)
+                            {
+                                for (int i = 0; i < Math.Min(buttons.Count, 40); i++)
+                                {
+                                    string nm = ExtractElementNameWithMsaaAndGemma4SelfHealing(buttons[i]);
+                                    if (!string.IsNullOrEmpty(nm) && !trayItems.Contains(nm)) trayItems.Add(nm);
+                                }
+                            }
+                        }
+                    }
+
+                    IntPtr overflowHwnd = FindWindow("NotifyIconOverflowWindow", null);
+                    if (overflowHwnd != IntPtr.Zero)
+                    {
+                        AutomationElement ovRoot = AutomationElement.FromHandle(overflowHwnd);
+                        if (ovRoot != null)
+                        {
+                            AutomationElementCollection ovBtns = ovRoot.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+                            if (ovBtns != null)
+                            {
+                                for (int i = 0; i < Math.Min(ovBtns.Count, 30); i++)
+                                {
+                                    string nm = ExtractElementNameWithMsaaAndGemma4SelfHealing(ovBtns[i]);
+                                    if (!string.IsNullOrEmpty(nm) && !trayItems.Contains(nm)) trayItems.Add(nm);
+                                }
+                            }
+                        }
+                    }
+
+                    PlayFocusChime(0.85f, 0.85f);
+                    if (trayItems.Count == 0)
+                    {
+                        SpeakMultilingual("システムトレイ（通知領域）の項目を取得できませんでした。", interrupt: true);
+                    }
+                    else
+                    {
+                        SpeakMultilingual("システムトレイ・通知領域一覧（全" + trayItems.Count + "項目）：" + string.Join("、", trayItems), interrupt: true);
+                    }
+                }
+                catch { }
+            });
+        }
+
+        public void AnnounceTaskbarRunningAppsDirect()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    List<string> apps = new List<string>();
+                    Process[] procs = Process.GetProcesses();
+                    for (int i = 0; i < procs.Length; i++)
+                    {
+                        try
+                        {
+                            if (procs[i].MainWindowHandle != IntPtr.Zero && !string.IsNullOrWhiteSpace(procs[i].MainWindowTitle))
+                            {
+                                apps.Add(procs[i].MainWindowTitle.Trim() + " (" + procs[i].ProcessName + ")");
+                            }
+                        }
+                        catch { }
+                    }
+                    PlayFocusChime(0.5f, 0.85f);
+                    SpeakMultilingual("タスクバー実行中ウィンドウ一覧（全" + apps.Count + "個）：" + string.Join("、", apps), interrupt: true);
+                }
+                catch { }
+            });
+        }
+
+        public void AnnounceWindowsToastAndActionCenterDirect()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    List<string> notes = new List<string>();
+                    AutomationElement root = AutomationElement.RootElement;
+                    if (root != null)
+                    {
+                        AutomationElementCollection topWins = root.FindAll(TreeScope.Children, Condition.TrueCondition);
+                        if (topWins != null)
+                        {
+                            for (int i = 0; i < topWins.Count; i++)
+                            {
+                                try
+                                {
+                                    AutomationElement w = topWins[i];
+                                    string cls = (w.Current.ClassName ?? "");
+                                    string nm = (w.Current.Name ?? "");
+                                    if (cls.Contains("CoreWindow") || cls.Contains("XamlExplorerHostIsland") || nm.Contains("通知") || nm.Contains("Notification"))
+                                    {
+                                        AutomationElementCollection texts = w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
+                                        if (texts != null)
+                                        {
+                                            for (int t = 0; t < Math.Min(texts.Count, 15); t++)
+                                            {
+                                                string tn = (texts[t].Current.Name ?? "").Trim();
+                                                if (!string.IsNullOrEmpty(tn) && !notes.Contains(tn)) notes.Add(tn);
+                                            }
+                                        }
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+
+                    PlayFocusChime(0.8f, 0.2f);
+                    if (notes.Count == 0)
+                    {
+                        SpeakMultilingual("現在表示中のトースト通知・アクションセンターのポップアップはありません。", interrupt: true);
+                    }
+                    else
+                    {
+                        SpeakMultilingual("Windows通知・アクションセンター読み上げ：" + string.Join("、", notes), interrupt: true);
+                    }
+                }
+                catch { }
+            });
+        }
+
+        public void AnnounceSecureDesktopAndUacDeepStatus(bool triggeredBySwitch)
+        {
+            try
+            {
+                string deskName = GetActiveInputDesktopName();
+                bool isWinlogon = string.Equals(deskName, "Winlogon", StringComparison.OrdinalIgnoreCase);
+
+                if (isWinlogon)
+                {
+                    SpeakMultilingual("セキュアデスクトップ（Winlogon / UAC ユーザーアカウント制御、または Windows セキュリティ認証画面）がアクティブです。Alt+Y で「はい（許可）」、Alt+N または Escape で「いいえ（キャンセル）」を選択できます。", interrupt: true);
+                    return;
+                }
+
+                IntPtr fg = GetForegroundWindow();
+                StringBuilder sbTitle = new StringBuilder(512);
+                StringBuilder sbClass = new StringBuilder(256);
+                if (fg != IntPtr.Zero)
+                {
+                    GetWindowText(fg, sbTitle, sbTitle.Capacity);
+                    GetClassName(fg, sbClass, sbClass.Capacity);
+                }
+                string title = sbTitle.ToString().Trim();
+                string cls = sbClass.ToString().Trim();
+
+                // Read elevated or security dialog via UIA + MSAA fallback
+                List<string> uacTexts = new List<string>();
+                if (fg != IntPtr.Zero)
+                {
+                    try
+                    {
+                        AutomationElement el = AutomationElement.FromHandle(fg);
+                        if (el != null)
+                        {
+                            AutomationElementCollection all = el.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                            if (all != null)
+                            {
+                                for (int i = 0; i < Math.Min(all.Count, 40); i++)
+                                {
+                                    string t = ExtractElementNameWithMsaaAndGemma4SelfHealing(all[i]);
+                                    if (!string.IsNullOrEmpty(t) && t.Length <= 80 && !uacTexts.Contains(t))
+                                        uacTexts.Add(t);
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                string detail = uacTexts.Count > 0 ? string.Join("、", uacTexts.GetRange(0, Math.Min(8, uacTexts.Count))) : "標準セキュアウィンドウ";
+                string msg = triggeredBySwitch
+                    ? string.Format("セキュアデスクトップ・UAC切替検知（デスクトップ: {0}）：ウィンドウ「{1}」（クラス: {2}）。内容: {3}。UAC確認では Alt+Y で許可、Alt+N で拒否できます。", deskName, string.IsNullOrEmpty(title) ? "UAC/システム認証" : title, cls, detail)
+                    : string.Format("セキュアデスクトップ・UAC・管理者コンポーネント深層解析（デスクトップ階層: {0}）：現在のウィンドウは「{1}」（クラス: {2}）。検出要素: {3}", deskName, string.IsNullOrEmpty(title) ? "デスクトップ" : title, cls, detail);
+
+                SpeakMultilingual(msg, interrupt: true);
+            }
+            catch { }
+        }
+
+        // ====================================================================
         // 11. Global Hotkeys Registration & Handling
         // ====================================================================
         private void RegisterGlobalHotkeys()
@@ -4209,6 +4671,20 @@ namespace KapamilyaSerenaWindows
             RegisterHotKey(h, HK_READ_CLIPBOARD, MOD_CONTROL | MOD_SHIFT, (uint)Keys.C);
             RegisterHotKey(h, HK_READ_WINDOW_BAR, MOD_CONTROL | MOD_SHIFT, (uint)Keys.W);
             RegisterHotKey(h, HK_NEXTGEN_AI_SUITE, MOD_CONTROL | MOD_SHIFT, (uint)Keys.N);
+            RegisterHotKey(h, HK_DEEP_HIERARCHY, MOD_CONTROL | MOD_SHIFT, (uint)Keys.O);
+            RegisterHotKey(h, HK_SYSTRAY_READER, MOD_CONTROL | MOD_SHIFT, (uint)Keys.F1);
+            RegisterHotKey(h, HK_TASKBAR_READER, MOD_CONTROL | MOD_SHIFT, (uint)Keys.F2);
+            RegisterHotKey(h, HK_TOAST_READER, MOD_CONTROL | MOD_SHIFT, (uint)Keys.F3);
+            RegisterHotKey(h, HK_UAC_SECURE_DESK, MOD_CONTROL | MOD_SHIFT, (uint)Keys.F4);
+            RegisterHotKey(h, HK_OBJ_PARENT, MOD_ALT | MOD_SHIFT, (uint)Keys.Up);
+            RegisterHotKey(h, HK_OBJ_CHILD, MOD_ALT | MOD_SHIFT, (uint)Keys.Down);
+            RegisterHotKey(h, HK_OBJ_PREV, MOD_ALT | MOD_SHIFT, (uint)Keys.Left);
+            RegisterHotKey(h, HK_OBJ_NEXT, MOD_ALT | MOD_SHIFT, (uint)Keys.Right);
+            RegisterHotKey(h, HK_OBJ_ACTIVATE, MOD_ALT | MOD_SHIFT, (uint)Keys.Return);
+            RegisterHotKey(h, HK_TABLE_UP, MOD_CONTROL | MOD_ALT, (uint)Keys.Up);
+            RegisterHotKey(h, HK_TABLE_DOWN, MOD_CONTROL | MOD_ALT, (uint)Keys.Down);
+            RegisterHotKey(h, HK_TABLE_LEFT, MOD_CONTROL | MOD_ALT, (uint)Keys.Left);
+            RegisterHotKey(h, HK_TABLE_RIGHT, MOD_CONTROL | MOD_ALT, (uint)Keys.Right);
         }
 
         private void UnregisterAllHotkeys()
@@ -4234,6 +4710,20 @@ namespace KapamilyaSerenaWindows
             UnregisterHotKey(h, HK_READ_CLIPBOARD);
             UnregisterHotKey(h, HK_READ_WINDOW_BAR);
             UnregisterHotKey(h, HK_NEXTGEN_AI_SUITE);
+            UnregisterHotKey(h, HK_DEEP_HIERARCHY);
+            UnregisterHotKey(h, HK_SYSTRAY_READER);
+            UnregisterHotKey(h, HK_TASKBAR_READER);
+            UnregisterHotKey(h, HK_TOAST_READER);
+            UnregisterHotKey(h, HK_UAC_SECURE_DESK);
+            UnregisterHotKey(h, HK_OBJ_PARENT);
+            UnregisterHotKey(h, HK_OBJ_CHILD);
+            UnregisterHotKey(h, HK_OBJ_PREV);
+            UnregisterHotKey(h, HK_OBJ_NEXT);
+            UnregisterHotKey(h, HK_OBJ_ACTIVATE);
+            UnregisterHotKey(h, HK_TABLE_UP);
+            UnregisterHotKey(h, HK_TABLE_DOWN);
+            UnregisterHotKey(h, HK_TABLE_LEFT);
+            UnregisterHotKey(h, HK_TABLE_RIGHT);
         }
 
         protected override void WndProc(ref Message m)
@@ -4313,6 +4803,48 @@ namespace KapamilyaSerenaWindows
                         break;
                     case HK_NEXTGEN_AI_SUITE:
                         ShowNextGenAiHorizonSuiteDialog();
+                        break;
+                    case HK_DEEP_HIERARCHY:
+                        AnnounceDeepWindowsHierarchyInspector();
+                        break;
+                    case HK_SYSTRAY_READER:
+                        AnnounceSystemTrayIconsDirect();
+                        break;
+                    case HK_TASKBAR_READER:
+                        AnnounceTaskbarRunningAppsDirect();
+                        break;
+                    case HK_TOAST_READER:
+                        AnnounceWindowsToastAndActionCenterDirect();
+                        break;
+                    case HK_UAC_SECURE_DESK:
+                        AnnounceSecureDesktopAndUacDeepStatus(triggeredBySwitch: false);
+                        break;
+                    case HK_OBJ_PARENT:
+                        NavigateObjectHierarchy("parent");
+                        break;
+                    case HK_OBJ_CHILD:
+                        NavigateObjectHierarchy("firstChild");
+                        break;
+                    case HK_OBJ_PREV:
+                        NavigateObjectHierarchy("prevSibling");
+                        break;
+                    case HK_OBJ_NEXT:
+                        NavigateObjectHierarchy("nextSibling");
+                        break;
+                    case HK_OBJ_ACTIVATE:
+                        NavigateObjectHierarchy("activate");
+                        break;
+                    case HK_TABLE_UP:
+                        NavigateTableCell(-1, 0);
+                        break;
+                    case HK_TABLE_DOWN:
+                        NavigateTableCell(1, 0);
+                        break;
+                    case HK_TABLE_LEFT:
+                        NavigateTableCell(0, -1);
+                        break;
+                    case HK_TABLE_RIGHT:
+                        NavigateTableCell(0, 1);
                         break;
                 }
             }

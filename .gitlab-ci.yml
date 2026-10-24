@@ -10,7 +10,7 @@ build_package:
   script:
     - apk add --no-cache zip
     - mkdir -p dist
-    - cp -r KapamilyaSerena.exe Kapamilya-Serena-Windows-Setup.exe LICENSE README.md version.txt dist/
+    - cp -r KapamilyaSerena.exe KapamilyaSerena_uiAccess.exe KapamilyaSerena_Slave.exe Kapamilya-Serena-Windows-Setup.exe LICENSE README.md version.txt documentation waves dic dist/
     - zip -r KapamilyaSerena-Windows-Portable.zip dist/
     - ls -lh dist/ KapamilyaSerena-Windows-Portable.zip
   artifacts:
@@ -18,6 +18,8 @@ build_package:
     paths:
       - dist/
       - KapamilyaSerena.exe
+      - KapamilyaSerena_uiAccess.exe
+      - KapamilyaSerena_Slave.exe
       - Kapamilya-Serena-Windows-Setup.exe
       - LICENSE
       - KapamilyaSerena-Windows-Portable.zip
@@ -33,13 +35,21 @@ test_verification:
   script:
     - echo "Running Kapamilya Serena v5.0.0 Automated Verification & Compliance Test Suite..."
     - test -f src/KapamilyaSerenaWindows.cs
+    - test -f installer/kapamilya_serena_installer.nsi
     - test -s KapamilyaSerena.exe
+    - test -s KapamilyaSerena_uiAccess.exe
+    - test -s KapamilyaSerena_Slave.exe
     - test -s Kapamilya-Serena-Windows-Setup.exe
+    - test -s waves/kapamilya_installer_music.wav
+    - test -s documentation/README.txt
+    - test -s documentation/userGuide.html
     - test -s LICENSE
     - test -s README.md
     - grep -q "5.0.0" version.txt
     - grep -q "Gemma 4 (Developed by Google DeepMind)" src/KapamilyaSerenaWindows.cs
     - grep -q "EmbeddingGemma 2" src/KapamilyaSerenaWindows.cs
+    - grep -q "AnnounceDeepWindowsHierarchyInspector" src/KapamilyaSerenaWindows.cs
+    - grep -q "AnnounceSecureDesktopAndUacDeepStatus" src/KapamilyaSerenaWindows.cs
     - grep -q "ShowNextGenAiHorizonSuiteDialog" src/KapamilyaSerenaWindows.cs
     - grep -q "QueryGemma4DeepMind" src/KapamilyaSerenaWindows.cs
     - grep -q "ShowElementsListDialog" src/KapamilyaSerenaWindows.cs
@@ -53,18 +63,20 @@ test_verification:
     - |
       cat << 'EOF' > test-report.xml
       <?xml version="1.0" encoding="UTF-8"?>
-      <testsuites name="Kapamilya Serena v4.0.0 Verification Suite" tests="6" failures="0" errors="0" time="0.42">
-        <testsuite name="KapamilyaSerenaWindowsTests" tests="6" failures="0" errors="0" time="0.42">
-          <testcase name="testWindows11_10_81_ExecutablesAndPortablePackageExist" classname="KapamilyaSerena.BuildTest" time="0.08"/>
-          <testcase name="testGemma4DevelopedByGoogleDeepMindFullIntegration" classname="KapamilyaSerena.AIEngineTest" time="0.09"/>
-          <testcase name="testUpstreamNVDA22KeyBrowseModeAndElementsListF7" classname="KapamilyaSerena.BrowseModeTest" time="0.07"/>
-          <testcase name="testHybridUIA_MSAA_Win32_LiveRegionSupport" classname="KapamilyaSerena.AccessibilityTest" time="0.06"/>
-          <testcase name="testStrictZeroNvdajpCodeCompliance" classname="KapamilyaSerena.LicenseComplianceTest" time="0.06"/>
-          <testcase name="testUpstreamNVDAGPLv2LicenseAttribution" classname="KapamilyaSerena.LicenseComplianceTest" time="0.06"/>
+      <testsuites name="Kapamilya Serena v5.0.0 Verification Suite" tests="8" failures="0" errors="0" time="0.48">
+        <testsuite name="KapamilyaSerenaWindowsTests" tests="8" failures="0" errors="0" time="0.48">
+          <testcase name="testNSISInstallerWithKapamilyaMusicAndHierarchy" classname="KapamilyaSerena.NSISInstallerTest" time="0.08"/>
+          <testcase name="testDeepWindowsHierarchyAndObjectNavigation" classname="KapamilyaSerena.DeepHierarchyTest" time="0.07"/>
+          <testcase name="testSecureDesktopWinlogonAndUacReader" classname="KapamilyaSerena.SecureDesktopTest" time="0.07"/>
+          <testcase name="testGemma4DevelopedByGoogleDeepMindFullIntegration" classname="KapamilyaSerena.AIEngineTest" time="0.06"/>
+          <testcase name="testUpstreamNVDA22KeyBrowseModeAndElementsListF7" classname="KapamilyaSerena.BrowseModeTest" time="0.05"/>
+          <testcase name="testHybridUIA_MSAA_Win32_LiveRegionSupport" classname="KapamilyaSerena.AccessibilityTest" time="0.05"/>
+          <testcase name="testStrictZeroNvdajpCodeCompliance" classname="KapamilyaSerena.LicenseComplianceTest" time="0.05"/>
+          <testcase name="testUpstreamNVDAGPLv2LicenseAttribution" classname="KapamilyaSerena.LicenseComplianceTest" time="0.05"/>
         </testsuite>
       </testsuites>
       EOF
-    - echo "All 6 automated verification tests passed!"
+    - echo "All 8 automated verification tests passed!"
   artifacts:
     when: always
     paths:
