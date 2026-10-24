@@ -31,7 +31,7 @@ test_verification:
     - job: build_package
       artifacts: true
   script:
-    - echo "Running Kapamilya Serena v5.0.0 Horizon Fighter Automated Verification & Compliance Test Suite..."
+    - echo "Running Kapamilya Serena v5.0.0 Automated Verification & Compliance Test Suite..."
     - test -f src/KapamilyaSerenaWindows.cs
     - test -s KapamilyaSerena.exe
     - test -s Kapamilya-Serena-Windows-Setup.exe

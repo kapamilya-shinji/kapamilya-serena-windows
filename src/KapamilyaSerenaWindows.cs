@@ -394,12 +394,12 @@ namespace KapamilyaSerenaWindows
         private const int HK_ELEMENTS_LIST = 1017;   // Ctrl+Shift+F7 (NVDA+F7 互換 要素リストダイアログ)
         private const int HK_READ_CLIPBOARD = 1018;  // Ctrl+Shift+C (NVDA+C 互換 クリップボード読み上げ)
         private const int HK_READ_WINDOW_BAR = 1019; // Ctrl+Shift+W (NVDA+T/End 互換 ウィンドウ＆ステータスバー読み上げ)
-        private const int HK_NEXTGEN_AI_SUITE = 1020; // Ctrl+Shift+N (v5.0 Horizon Fighter 5大次世代AIスイート)
+        private const int HK_NEXTGEN_AI_SUITE = 1020; // Ctrl+Shift+N (v5.0 5大次世代AIスイート)
 
         public const string CURRENT_VERSION = "5.0.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
         public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
-        public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.0 Horizon Fighter (AutonomousGoalAgent | AntiDarkPatternShield | TemporalScreenDiffTimeMachine | AudioGraphSonification | CrossAppWorkflowMemory)";
+        public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.0 (AutonomousGoalAgent | AntiDarkPatternShield | TemporalScreenDiffTimeMachine | AudioGraphSonification | CrossAppWorkflowMemory)";
         public const string GITLAB_RAW_VERSION_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/version.txt";
         public const string GITLAB_RAW_EXE_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/dist/KapamilyaSerena.exe";
         public const string GITHUB_RELEASE_API = "https://api.github.com/repos/shinji5683/kapamilya-serena-windows/releases/latest";
@@ -623,7 +623,7 @@ namespace KapamilyaSerenaWindows
 
         private void InitializeComponent()
         {
-            this.Text = "Kapamilya Serena v5.0.0 Horizon Fighter — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
+            this.Text = "Kapamilya Serena v5.0.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
             this.Size = new Size(840, 790);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 18, 28);
@@ -632,7 +632,7 @@ namespace KapamilyaSerenaWindows
 
             Label lblHeader = new Label
             {
-                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.0.0 Horizon Fighter — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
+                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.0.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
                 Dock = DockStyle.Top,
                 Height = 68,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -3780,7 +3780,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 10.5. v5.0 Horizon Fighter: EmbeddingGemma 2 (128D Matryoshka Vector) + Next-Gen 5-in-1 AI Suite
+        // 10.5. v5.0: EmbeddingGemma 2 (128D Matryoshka Vector) + Next-Gen 5-in-1 AI Suite
         // ====================================================================
         private List<string> _previousScreenSnapshotElements = new List<string>();
         private float[] _previousScreenSnapshotVec = new float[128];
@@ -3850,7 +3850,7 @@ namespace KapamilyaSerenaWindows
 
             Form dlg = new Form
             {
-                Text = "Kapamilya Serena v5.0 Horizon Fighter — 次世代 5大AIスイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
+                Text = "Kapamilya Serena v5.0 — 次世代 5大AIスイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
                 Size = new Size(720, 480),
                 StartPosition = FormStartPosition.CenterScreen,
                 BackColor = Color.FromArgb(16, 20, 32),
