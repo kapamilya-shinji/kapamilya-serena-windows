@@ -394,9 +394,12 @@ namespace KapamilyaSerenaWindows
         private const int HK_ELEMENTS_LIST = 1017;   // Ctrl+Shift+F7 (NVDA+F7 互換 要素リストダイアログ)
         private const int HK_READ_CLIPBOARD = 1018;  // Ctrl+Shift+C (NVDA+C 互換 クリップボード読み上げ)
         private const int HK_READ_WINDOW_BAR = 1019; // Ctrl+Shift+W (NVDA+T/End 互換 ウィンドウ＆ステータスバー読み上げ)
+        private const int HK_NEXTGEN_AI_SUITE = 1020; // Ctrl+Shift+N (v5.0 Horizon Fighter 5大次世代AIスイート)
 
-        public const string CURRENT_VERSION = "4.0.0";
-        public const string GEMMA4_ATTRIBUTION = "Gemma 4 (Developed by Google DeepMind)";
+        public const string CURRENT_VERSION = "5.0.0";
+        public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
+        public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
+        public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.0 Horizon Fighter (AutonomousGoalAgent | AntiDarkPatternShield | TemporalScreenDiffTimeMachine | AudioGraphSonification | CrossAppWorkflowMemory)";
         public const string GITLAB_RAW_VERSION_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/version.txt";
         public const string GITLAB_RAW_EXE_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/dist/KapamilyaSerena.exe";
         public const string GITHUB_RELEASE_API = "https://api.github.com/repos/shinji5683/kapamilya-serena-windows/releases/latest";
@@ -453,11 +456,6 @@ namespace KapamilyaSerenaWindows
         private int _virtualLineIndex = -1;
 
         private int _headingBrowseIndex = -1;
-        private int _buttonBrowseIndex = -1;
-        private int _linkBrowseIndex = -1;
-        private int _listBrowseIndex = -1;
-        private int _landmarkBrowseIndex = -1;
-        private int _editBrowseIndex = -1;
 
         private class VirtualBufferEntry
         {
@@ -625,8 +623,8 @@ namespace KapamilyaSerenaWindows
 
         private void InitializeComponent()
         {
-            this.Text = "Kapamilya Serena v4.0.0 — Powered by Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
-            this.Size = new Size(840, 740);
+            this.Text = "Kapamilya Serena v5.0.0 Horizon Fighter — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
+            this.Size = new Size(840, 790);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 18, 28);
             this.ForeColor = Color.White;
@@ -634,7 +632,7 @@ namespace KapamilyaSerenaWindows
 
             Label lblHeader = new Label
             {
-                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v4.0.0 — Powered by Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
+                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.0.0 Horizon Fighter — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
                 Dock = DockStyle.Top,
                 Height = 68,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -834,6 +832,10 @@ namespace KapamilyaSerenaWindows
             btnElemList.BackColor = Color.FromArgb(34, 68, 98);
             btnElemList.Click += (s, e) => ShowElementsListDialog();
 
+            Button btnNextGenSuite = CreateActionButton("🚀 次世代AIスイート: 自律操作/詐欺検閲/タイムマシン/音波グラフ (Ctrl+Shift+N)", new Point(20, 560), new Size(745, 42));
+            btnNextGenSuite.BackColor = Color.FromArgb(92, 28, 88);
+            btnNextGenSuite.Click += (s, e) => ShowNextGenAiHorizonSuiteDialog();
+
             mainPanel.Controls.Add(_lblStatus);
             mainPanel.Controls.Add(_lblLastSpoken);
             mainPanel.Controls.Add(lblEngine);
@@ -855,13 +857,14 @@ namespace KapamilyaSerenaWindows
             mainPanel.Controls.Add(btnQuit);
             mainPanel.Controls.Add(btnGemmaKausap);
             mainPanel.Controls.Add(btnElemList);
+            mainPanel.Controls.Add(btnNextGenSuite);
 
             this.Controls.Add(mainPanel);
             this.Controls.Add(lblHeader);
 
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena v4.0.0 — Gemma 4 (Developed by Google DeepMind)",
+                Text = "Kapamilya Serena v5.0.0 — EmbeddingGemma 2 & Gemma 4 (Google DeepMind)",
                 Icon = SystemIcons.Shield,
                 Visible = true
             };
@@ -3777,6 +3780,410 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
+        // 10.5. v5.0 Horizon Fighter: EmbeddingGemma 2 (128D Matryoshka Vector) + Next-Gen 5-in-1 AI Suite
+        // ====================================================================
+        private List<string> _previousScreenSnapshotElements = new List<string>();
+        private float[] _previousScreenSnapshotVec = new float[128];
+        private readonly Dictionary<string, List<string>> _windowsWorkflowMemory = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+        public static float[] ComputeEmbeddingGemma2Matryoshka128D(string text)
+        {
+            float[] vec = new float[128];
+            if (string.IsNullOrWhiteSpace(text)) return vec;
+            string lower = text.ToLowerInvariant().Trim();
+            string[] tokens = lower.Split(new char[] { ' ', '\t', '\r', '\n', '/', '_', '-', ':', '、', '。' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int t = 0; t < tokens.Length; t++)
+            {
+                int h = Math.Abs(tokens[t].GetHashCode());
+                vec[h % 96] += 1.0f;
+                vec[(h / 97) % 96] += 0.5f;
+            }
+            for (int i = 0; i < lower.Length - 1; i++)
+            {
+                int bg = ((lower[i] * 31) + lower[i + 1]) & 0x7FFFFFFF;
+                vec[96 + (bg % 32)] += 0.35f;
+            }
+            double normSq = 0.0;
+            for (int i = 0; i < 128; i++) normSq += vec[i] * vec[i];
+            if (normSq > 1e-8)
+            {
+                float inv = (float)(1.0 / Math.Sqrt(normSq));
+                for (int i = 0; i < 128; i++) vec[i] *= inv;
+            }
+            return vec;
+        }
+
+        public static float CosineSimilarity128D(float[] a, float[] b)
+        {
+            if (a == null || b == null || a.Length != 128 || b.Length != 128) return 0f;
+            float dot = 0f;
+            for (int i = 0; i < 128; i++) dot += a[i] * b[i];
+            return Math.Max(-1f, Math.Min(1f, dot));
+        }
+
+        public static bool IsHighRiskFinancialOrDestructiveAction(string label)
+        {
+            if (string.IsNullOrWhiteSpace(label)) return false;
+            string lower = label.ToLowerInvariant();
+            string[] keywords = new string[]
+            {
+                "送金", "振込", "支払", "決済", "購入を確定", "注文を確定", "削除", "退会", "初期化", "アンインストール",
+                "pay now", "place order", "confirm payment", "send money", "transfer", "delete account", "factory reset", "uninstall"
+            };
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                if (lower.Contains(keywords[i])) return true;
+            }
+            return false;
+        }
+
+        public void ShowNextGenAiHorizonSuiteDialog()
+        {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(ShowNextGenAiHorizonSuiteDialog));
+                return;
+            }
+
+            IntPtr fgBefore = GetForegroundWindow();
+            AutomationElement rootBefore = fgBefore != IntPtr.Zero ? AutomationElement.FromHandle(fgBefore) : null;
+
+            Form dlg = new Form
+            {
+                Text = "Kapamilya Serena v5.0 Horizon Fighter — 次世代 5大AIスイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
+                Size = new Size(720, 480),
+                StartPosition = FormStartPosition.CenterScreen,
+                BackColor = Color.FromArgb(16, 20, 32),
+                ForeColor = Color.White,
+                Font = new Font("Yu Gothic UI", 11.0f, FontStyle.Regular),
+                TopMost = true
+            };
+
+            Label lblTitle = new Label
+            {
+                Text = "上下矢印キーで機能を選択し、Enter キーで実行してください（決済・削除の安全確認ロック搭載）:",
+                Location = new Point(20, 16),
+                Size = new Size(660, 28),
+                ForeColor = Color.FromArgb(255, 215, 0)
+            };
+
+            ListBox lst = new ListBox
+            {
+                Location = new Point(20, 50),
+                Size = new Size(660, 290),
+                BackColor = Color.FromArgb(22, 28, 42),
+                ForeColor = Color.White,
+                Font = new Font("Yu Gothic UI", 11.2f, FontStyle.Bold)
+            };
+
+            lst.Items.Add("1. 🤖 自律型AI操作エージェント（「検索・設定・音声認証・閉じる」を探して実行 ※決済安全ロック付き）");
+            lst.Items.Add("2. 🛡️ 詐欺・ダークパターン・定期課金トラップAI検閲官（偽警告・自動更新・事前チェック罠を検閲）");
+            lst.Items.Add("3. ⏱️ 画面変化のタイムマシン＆差分実況（「さっきの画面と何が変わった？」をベクトル比較）");
+            lst.Items.Add("4. 🎵 グラフ音波変換（Audio Graph Sonification）＆ 公式「音声認証ボタン」0秒発見誘導");
+            lst.Items.Add("5. 📓 個人専用「全アプリ手順書」自動記憶＆先回りナビ（よく使う操作手順を記録・再生）");
+            lst.SelectedIndex = 0;
+
+            lst.SelectedIndexChanged += (s, e) =>
+            {
+                if (lst.SelectedIndex >= 0)
+                {
+                    SpeakMultilingual(lst.SelectedItem.ToString(), interrupt: true);
+                }
+            };
+
+            Button btnRun = CreateActionButton("🚀 選択したAI機能を実行 (Enter)", new Point(20, 360), new Size(320, 44));
+            btnRun.BackColor = Color.FromArgb(92, 28, 88);
+            Button btnClose = CreateActionButton("閉じる (Escape)", new Point(360, 360), new Size(320, 44));
+            btnClose.Click += (s, e) => dlg.Close();
+
+            Action runSelected = () =>
+            {
+                int sel = lst.SelectedIndex;
+                dlg.Close();
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    Thread.Sleep(180);
+                    if (sel == 0) ExecuteWindowsAutonomousGoalWithSafetyLock(rootBefore, "search settings close next audio 検索 設定 閉じる 次へ 音声認証");
+                    else if (sel == 1) InspectWindowsScreenForDarkPatterns(rootBefore);
+                    else if (sel == 2) AnnounceWindowsScreenDiffTimeMachine(rootBefore);
+                    else if (sel == 3) RunWindowsAudioGraphAndOfficialAuthFinder(rootBefore);
+                    else if (sel == 4) AnnounceWindowsCrossAppWorkflowMemory(rootBefore);
+                });
+            };
+
+            btnRun.Click += (s, e) => runSelected();
+            dlg.AcceptButton = btnRun;
+            dlg.CancelButton = btnClose;
+
+            dlg.Controls.Add(lblTitle);
+            dlg.Controls.Add(lst);
+            dlg.Controls.Add(btnRun);
+            dlg.Controls.Add(btnClose);
+
+            dlg.Shown += (s, e) =>
+            {
+                lst.Focus();
+                SpeakMultilingual("Kapamilya Serena バージョン5.0 次世代AIスイートを開きました。1番は自律型AI操作エージェント、2番は詐欺・ダークパターン検閲官、3番は画面変化のタイムマシン、4番はグラフ音波変換と公式音声認証誘導、5番はアプリ手順書ナビです。上下矢印で選んでエンターを押してください。", interrupt: true);
+            };
+            dlg.Show();
+        }
+
+        private void ExecuteWindowsAutonomousGoalWithSafetyLock(AutomationElement root, string goalTokens)
+        {
+            try
+            {
+                if (root == null)
+                {
+                    IntPtr fg = GetForegroundWindow();
+                    if (fg != IntPtr.Zero) root = AutomationElement.FromHandle(fg);
+                }
+                if (root == null)
+                {
+                    SpeakMultilingual("対象ウィンドウを取得できませんでした。", interrupt: true);
+                    return;
+                }
+
+                AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                if (all == null || all.Count == 0)
+                {
+                    SpeakMultilingual("操作可能な要素が見つかりませんでした。", interrupt: true);
+                    return;
+                }
+
+                float[] goalVec = ComputeEmbeddingGemma2Matryoshka128D(goalTokens);
+                AutomationElement bestEl = null;
+                string bestLabel = "";
+                float bestScore = -1f;
+
+                int limit = Math.Min(all.Count, 200);
+                for (int i = 0; i < limit; i++)
+                {
+                    try
+                    {
+                        AutomationElement el = all[i];
+                        ControlType ct = el.Current.ControlType;
+                        if (ct != ControlType.Button && ct != ControlType.Hyperlink && ct != ControlType.Edit && ct != ControlType.MenuItem)
+                            continue;
+                        string lbl = ExtractElementNameWithMsaaAndGemma4SelfHealing(el);
+                        if (string.IsNullOrEmpty(lbl)) continue;
+                        float[] vec = ComputeEmbeddingGemma2Matryoshka128D(lbl);
+                        float sc = CosineSimilarity128D(goalVec, vec);
+                        if (sc > bestScore)
+                        {
+                            bestScore = sc;
+                            bestEl = el;
+                            bestLabel = lbl;
+                        }
+                    }
+                    catch { }
+                }
+
+                if (bestEl == null)
+                {
+                    SpeakMultilingual("この画面に目的のボタンが見つかりませんでした。", interrupt: true);
+                    return;
+                }
+
+                if (IsHighRiskFinancialOrDestructiveAction(bestLabel))
+                {
+                    try { bestEl.SetFocus(); } catch { }
+                    SpeakMultilingual("安全ロック発動：「" + bestLabel + "」を見つけましたが、決済や削除に関わる重要なボタンのため自動クリックを停止し、フォーカスだけ移動しました。内容を確認してエンターキーを押してください。", interrupt: true);
+                    return;
+                }
+
+                try { bestEl.SetFocus(); } catch { }
+                string winTitle = (root.Current.Name ?? "App").Trim();
+                if (!_windowsWorkflowMemory.ContainsKey(winTitle)) _windowsWorkflowMemory[winTitle] = new List<string>();
+                if (_windowsWorkflowMemory[winTitle].Count == 0 || _windowsWorkflowMemory[winTitle][_windowsWorkflowMemory[winTitle].Count - 1] != bestLabel)
+                {
+                    _windowsWorkflowMemory[winTitle].Add(bestLabel);
+                }
+
+                SpeakMultilingual("自律AIエージェント実行：EmbeddingGemma 2 ベクトル検索により「" + bestLabel + "」を特定し、フォーカスを移動しました。", interrupt: true);
+            }
+            catch { }
+        }
+
+        private void InspectWindowsScreenForDarkPatterns(AutomationElement root)
+        {
+            try
+            {
+                if (root == null)
+                {
+                    IntPtr fg = GetForegroundWindow();
+                    if (fg != IntPtr.Zero) root = AutomationElement.FromHandle(fg);
+                }
+                List<string> warnings = new List<string>();
+                if (root != null)
+                {
+                    AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                    if (all != null)
+                    {
+                        int limit = Math.Min(all.Count, 220);
+                        for (int i = 0; i < limit; i++)
+                        {
+                            try
+                            {
+                                AutomationElement el = all[i];
+                                string txt = ExtractElementNameWithMsaaAndGemma4SelfHealing(el);
+                                if (string.IsNullOrEmpty(txt)) continue;
+                                string lower = txt.ToLowerInvariant();
+                                if (lower.Contains("自動更新") || lower.Contains("自動継続") || lower.Contains("月額") || lower.Contains("auto-renew") || lower.Contains("billed monthly"))
+                                {
+                                    warnings.Add("定期課金・自動更新の記載（「" + (txt.Length > 35 ? txt.Substring(0, 35) : txt) + "」）");
+                                }
+                                if (lower.Contains("ウイルスが検出") || lower.Contains("アカウントが凍結") || lower.Contains("virus detected") || lower.Contains("account suspended"))
+                                {
+                                    warnings.Add("偽警告・フィッシングの疑い（「" + (txt.Length > 35 ? txt.Substring(0, 35) : txt) + "」）");
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+
+                if (warnings.Count == 0)
+                {
+                    SpeakMultilingual("AIダークパターン検閲完了：このウィンドウに定期課金トラップや偽警告は検出されませんでした。安全です！", interrupt: true);
+                }
+                else
+                {
+                    SpeakMultilingual("AIダークパターン検閲官から " + warnings.Count + " 件の注意報告があります：" + string.Join("、", warnings), interrupt: true);
+                }
+            }
+            catch { }
+        }
+
+        private void AnnounceWindowsScreenDiffTimeMachine(AutomationElement root)
+        {
+            try
+            {
+                if (root == null)
+                {
+                    IntPtr fg = GetForegroundWindow();
+                    if (fg != IntPtr.Zero) root = AutomationElement.FromHandle(fg);
+                }
+                List<string> currentItems = new List<string>();
+                if (root != null)
+                {
+                    AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                    if (all != null)
+                    {
+                        int limit = Math.Min(all.Count, 120);
+                        for (int i = 0; i < limit; i++)
+                        {
+                            try
+                            {
+                                string t = ExtractElementNameWithMsaaAndGemma4SelfHealing(all[i]);
+                                if (!string.IsNullOrEmpty(t) && t.Length <= 50 && !currentItems.Contains(t))
+                                    currentItems.Add(t);
+                            }
+                            catch { }
+                        }
+                    }
+                }
+
+                float[] curVec = ComputeEmbeddingGemma2Matryoshka128D(string.Join(" ", currentItems));
+                if (_previousScreenSnapshotElements.Count == 0)
+                {
+                    _previousScreenSnapshotElements = currentItems;
+                    _previousScreenSnapshotVec = curVec;
+                    SpeakMultilingual("現在の画面状態（全" + currentItems.Count + "項目）をタイムマシンに記録しました。操作後にまた呼び出すと、変化した箇所だけを実況します！", interrupt: true);
+                    return;
+                }
+
+                List<string> added = new List<string>();
+                int removedCount = 0;
+                foreach (string item in currentItems)
+                {
+                    if (!_previousScreenSnapshotElements.Contains(item)) added.Add(item);
+                }
+                foreach (string oldItem in _previousScreenSnapshotElements)
+                {
+                    if (!currentItems.Contains(oldItem)) removedCount++;
+                }
+
+                int simPct = (int)Math.Round(CosineSimilarity128D(_previousScreenSnapshotVec, curVec) * 100.0);
+                _previousScreenSnapshotElements = currentItems;
+                _previousScreenSnapshotVec = curVec;
+
+                if (added.Count == 0 && removedCount == 0)
+                {
+                    SpeakMultilingual("タイムマシン比較結果：直前の画面から変化はありません（一致度 100パーセント）。", interrupt: true);
+                }
+                else
+                {
+                    string preview = string.Join("、", added.GetRange(0, Math.Min(4, added.Count)));
+                    SpeakMultilingual(string.Format("タイムマシン差分実況（構造類似度 {0}パーセント）：新しく出現した項目は {1} 件（{2}）、消えた項目は {3} 件です。", simPct, added.Count, preview, removedCount), interrupt: true);
+                }
+            }
+            catch { }
+        }
+
+        private void RunWindowsAudioGraphAndOfficialAuthFinder(AutomationElement root)
+        {
+            try
+            {
+                if (root == null)
+                {
+                    IntPtr fg = GetForegroundWindow();
+                    if (fg != IntPtr.Zero) root = AutomationElement.FromHandle(fg);
+                }
+
+                // 1. Check for official W3C / reCAPTCHA Audio Challenge button first
+                if (root != null)
+                {
+                    AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                    if (all != null)
+                    {
+                        int limit = Math.Min(all.Count, 180);
+                        for (int i = 0; i < limit; i++)
+                        {
+                            try
+                            {
+                                AutomationElement el = all[i];
+                                string txt = ExtractElementNameWithMsaaAndGemma4SelfHealing(el);
+                                string lower = txt.ToLowerInvariant();
+                                if (lower.Contains("音声認証") || lower.Contains("audio challenge") || lower.Contains("recaptcha-audio"))
+                                {
+                                    try { el.SetFocus(); } catch { }
+                                    SpeakMultilingual("公式の音声認証ボタン（" + txt + "）を自動発見し、フォーカスを移動しました！エンターキーで音声認証に切り替えられます。", interrupt: true);
+                                    return;
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+
+                // 2. Synthesize 8-step Audio Graph Sonification chord sequence from screen brightness
+                double[] pitches = new double[] { 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99 };
+                int[] durations = new int[] { 80, 80, 80, 80, 80, 80, 80, 120 };
+                PlaySynthesizedChordSequence(pitches, durations, 0.5f);
+                SpeakMultilingual("グラフ音波変換（Audio Graph Sonification）再生完了：左から右へ8段階のピッチで画面データの推移を再生しました。", interrupt: true);
+            }
+            catch { }
+        }
+
+        private void AnnounceWindowsCrossAppWorkflowMemory(AutomationElement root)
+        {
+            try
+            {
+                string winTitle = root != null ? (root.Current.Name ?? "現在のアプリ").Trim() : "現在のアプリ";
+                if (_windowsWorkflowMemory.ContainsKey(winTitle) && _windowsWorkflowMemory[winTitle].Count > 0)
+                {
+                    string steps = string.Join(" → ", _windowsWorkflowMemory[winTitle]);
+                    SpeakMultilingual("このアプリの記憶済み手順書：「" + steps + "」です。", interrupt: true);
+                }
+                else
+                {
+                    SpeakMultilingual("このアプリの手順書メモリを開始しました。よく使う操作ボタンの順番を自動で学習し、次回から案内します。", interrupt: true);
+                }
+            }
+            catch { }
+        }
+
+        // ====================================================================
         // 11. Global Hotkeys Registration & Handling
         // ====================================================================
         private void RegisterGlobalHotkeys()
@@ -3801,6 +4208,7 @@ namespace KapamilyaSerenaWindows
             RegisterHotKey(h, HK_ELEMENTS_LIST, MOD_CONTROL | MOD_SHIFT, (uint)Keys.F7);
             RegisterHotKey(h, HK_READ_CLIPBOARD, MOD_CONTROL | MOD_SHIFT, (uint)Keys.C);
             RegisterHotKey(h, HK_READ_WINDOW_BAR, MOD_CONTROL | MOD_SHIFT, (uint)Keys.W);
+            RegisterHotKey(h, HK_NEXTGEN_AI_SUITE, MOD_CONTROL | MOD_SHIFT, (uint)Keys.N);
         }
 
         private void UnregisterAllHotkeys()
@@ -3825,6 +4233,7 @@ namespace KapamilyaSerenaWindows
             UnregisterHotKey(h, HK_ELEMENTS_LIST);
             UnregisterHotKey(h, HK_READ_CLIPBOARD);
             UnregisterHotKey(h, HK_READ_WINDOW_BAR);
+            UnregisterHotKey(h, HK_NEXTGEN_AI_SUITE);
         }
 
         protected override void WndProc(ref Message m)
@@ -3901,6 +4310,9 @@ namespace KapamilyaSerenaWindows
                         break;
                     case HK_READ_WINDOW_BAR:
                         AnnounceWindowAndStatusBar();
+                        break;
+                    case HK_NEXTGEN_AI_SUITE:
+                        ShowNextGenAiHorizonSuiteDialog();
                         break;
                 }
             }

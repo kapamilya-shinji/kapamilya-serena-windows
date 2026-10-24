@@ -31,14 +31,16 @@ test_verification:
     - job: build_package
       artifacts: true
   script:
-    - echo "Running Kapamilya Serena v4.0.0 Automated Verification & Compliance Test Suite..."
+    - echo "Running Kapamilya Serena v5.0.0 Horizon Fighter Automated Verification & Compliance Test Suite..."
     - test -f src/KapamilyaSerenaWindows.cs
     - test -s KapamilyaSerena.exe
     - test -s Kapamilya-Serena-Windows-Setup.exe
     - test -s LICENSE
     - test -s README.md
-    - grep -q "4.0.0" version.txt
+    - grep -q "5.0.0" version.txt
     - grep -q "Gemma 4 (Developed by Google DeepMind)" src/KapamilyaSerenaWindows.cs
+    - grep -q "EmbeddingGemma 2" src/KapamilyaSerenaWindows.cs
+    - grep -q "ShowNextGenAiHorizonSuiteDialog" src/KapamilyaSerenaWindows.cs
     - grep -q "QueryGemma4DeepMind" src/KapamilyaSerenaWindows.cs
     - grep -q "ShowElementsListDialog" src/KapamilyaSerenaWindows.cs
     - grep -q "EVENT_OBJECT_LIVEREGIONCHANGED" src/KapamilyaSerenaWindows.cs
@@ -92,6 +94,15 @@ deploy_release:
       curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
            --upload-file KapamilyaSerena-Windows-Portable.zip \
            "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/4.0.0/KapamilyaSerena-Windows-Portable.zip"
+      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+           --upload-file Kapamilya-Serena-Windows-Setup.exe \
+           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/5.0.0/Kapamilya-Serena-Windows-Setup.exe"
+      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+           --upload-file KapamilyaSerena.exe \
+           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/5.0.0/KapamilyaSerena.exe"
+      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+           --upload-file KapamilyaSerena-Windows-Portable.zip \
+           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/5.0.0/KapamilyaSerena-Windows-Portable.zip"
   artifacts:
     name: "KapamilyaSerena-Windows-v4.0.0-Release"
     paths:
