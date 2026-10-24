@@ -39,7 +39,7 @@ test_verification:
     - test -s README.md
     - grep -q "4.0.0" version.txt
     - grep -q "Gemma 4 (Developed by Google DeepMind)" src/KapamilyaSerenaWindows.cs
-    - grep -q "Gemma4Engine" src/KapamilyaSerenaWindows.cs
+    - grep -q "QueryGemma4DeepMind" src/KapamilyaSerenaWindows.cs
     - grep -q "ShowElementsListDialog" src/KapamilyaSerenaWindows.cs
     - grep -q "EVENT_OBJECT_LIVEREGIONCHANGED" src/KapamilyaSerenaWindows.cs
     - grep -q "AccessibleObjectFromWindow" src/KapamilyaSerenaWindows.cs
