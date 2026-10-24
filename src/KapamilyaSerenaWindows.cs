@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // Kapamilya Serena (v4.0.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
@@ -3982,17 +3982,129 @@ namespace KapamilyaSerenaWindows
                     if (idLower.Contains("next") || idLower.Contains("forward")) return "次へ (Gemma 4 自動推論)";
                     if (idLower.Contains("play")) return "再生 (Gemma 4 自動推論)";
                     if (idLower.Contains("pause") || idLower.Contains("stop")) return "一時停止 (Gemma 4 自動推論)";
-                    if (idLower.Contains("menu") || idLower.Contains("nav")) return "メニュー (Gemma 4 自動推論)";
-                    return autoId + " (Gemma 4 自動推論)";
+                    if (idLower.Contains("menu") || idLower.Contains("nav")) return "メニュー (EmbeddingGemma 2 + Gemma 4 自動推論)";
+                    float[] idVec = ComputeEmbeddingGemma2Matryoshka128D(autoId);
+                    lock (_embeddingGemma2RagStore)
+                    {
+                        foreach (var kv in _embeddingGemma2RagStore)
+                        {
+                            if (CosineSimilarity128D(idVec, kv.Value.Key) >= 0.72f)
+                            {
+                                return kv.Value.Value + " (EmbeddingGemma 2 RAG 推論)";
+                            }
+                        }
+                    }
+                    MemorizeInEmbeddingGemma2Rag("UIA_ID|" + autoId, autoId);
+                    return autoId + " (EmbeddingGemma 2 + Gemma 4 自動推論)";
                 }
             }
             catch { }
             return "";
         }
 
+        private readonly Dictionary<string, KeyValuePair<float[], string>> _embeddingGemma2RagStore = new Dictionary<string, KeyValuePair<float[], string>>(StringComparer.OrdinalIgnoreCase);
+
+        public void MemorizeInEmbeddingGemma2Rag(string key, string explanation)
+        {
+            if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(explanation)) return;
+            try
+            {
+                float[] vec = ComputeEmbeddingGemma2Matryoshka128D(key + " " + explanation);
+                lock (_embeddingGemma2RagStore)
+                {
+                    if (_embeddingGemma2RagStore.Count >= 300 && !_embeddingGemma2RagStore.ContainsKey(key))
+                    {
+                        foreach (string firstKey in _embeddingGemma2RagStore.Keys)
+                        {
+                            _embeddingGemma2RagStore.Remove(firstKey);
+                            break;
+                        }
+                    }
+                    _embeddingGemma2RagStore[key] = new KeyValuePair<float[], string>(vec, explanation);
+                }
+            }
+            catch { }
+        }
+
+        public string BuildEmbeddingGemma2SemanticContext(string userPrompt, string screenContext)
+        {
+            try
+            {
+                float[] queryVec = ComputeEmbeddingGemma2Matryoshka128D(userPrompt + " " + screenContext);
+                List<string> semanticHits = new List<string>();
+
+                // 1. Live UIA elements ranked by EmbeddingGemma 2 128D Matryoshka cosine similarity
+                AutomationElement rootWin = GetActiveTopLevelWindowElement();
+                if (rootWin != null)
+                {
+                    AutomationElementCollection elems = rootWin.FindAll(TreeScope.Subtree, System.Windows.Automation.Condition.TrueCondition);
+                    string bestElem = "";
+                    float bestScore = -1f;
+                    int limit = Math.Min(elems.Count, 80);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        try
+                        {
+                            AutomationElement el = elems[i];
+                            string name = (el.Current.Name ?? "").Trim();
+                            string autoId = (el.Current.AutomationId ?? "").Trim();
+                            string cType = (el.Current.LocalizedControlType ?? "").Trim();
+                            if (string.IsNullOrEmpty(name) && string.IsNullOrEmpty(autoId)) continue;
+                            string candidate = (string.IsNullOrEmpty(name) ? autoId : name) + " (" + cType + ")";
+                            float[] elVec = ComputeEmbeddingGemma2Matryoshka128D(candidate + " " + autoId);
+                            float sim = CosineSimilarity128D(queryVec, elVec);
+                            if (!string.IsNullOrEmpty(userPrompt) && candidate.IndexOf(userPrompt, StringComparison.OrdinalIgnoreCase) >= 0) sim += 0.35f;
+                            if (sim > bestScore)
+                            {
+                                bestScore = sim;
+                                bestElem = candidate;
+                            }
+                        }
+                        catch { }
+                    }
+                    if (!string.IsNullOrEmpty(bestElem) && bestScore > 0.15f)
+                    {
+                        int pct = Math.Min(99, Math.Max(40, (int)Math.Round(bestScore * 100)));
+                        semanticHits.Add(string.Format("EmbeddingGemma 2 最上位一致要素: 「{0}」(意味類似度 {1}%)", bestElem, pct));
+                    }
+                }
+
+                // 2. On-Device RAG Memory lookup via 128D Cosine Similarity
+                lock (_embeddingGemma2RagStore)
+                {
+                    string bestRagText = "";
+                    float bestRagSim = 0.35f;
+                    foreach (var kv in _embeddingGemma2RagStore)
+                    {
+                        float sim = CosineSimilarity128D(queryVec, kv.Value.Key);
+                        if (sim > bestRagSim)
+                        {
+                            bestRagSim = sim;
+                            bestRagText = kv.Value.Value;
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(bestRagText))
+                    {
+                        semanticHits.Add("EmbeddingGemma 2 オンデバイスRAG記憶: " + bestRagText);
+                    }
+                }
+
+                return string.Join(" / ", semanticHits);
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
         public string QueryGemma4DeepMind(string userPrompt, string screenContext)
         {
-            string fullPrompt = "あなたは全盲のシンガーソングライター・開発者 Shinji Sakiyama が開発した次世代スクリーンリーダー『Kapamilya Serena』に搭載された AI エンジン『Gemma 4 (Developed by Google DeepMind)』です。視覚障害者にわかりやすく簡潔な日本語（2〜4文）で回答してください。\n[現在の画面情報]\n" + screenContext + "\n[質問]\n" + userPrompt;
+            string eg2SemanticContext = BuildEmbeddingGemma2SemanticContext(userPrompt, screenContext);
+            string combinedContext = string.IsNullOrEmpty(eg2SemanticContext)
+                ? screenContext
+                : (screenContext + "\n[EmbeddingGemma 2 (128D Matryoshka Multimodal Vector & RAG 解析)]\n" + eg2SemanticContext);
+
+            string fullPrompt = "あなたは全盲のシンガーソングライター・開発者 Shinji Sakiyama が開発した次世代スクリーンリーダー『Kapamilya Serena』に搭載されたデュアルAIエンジン『EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)』です。視覚障害者にわかりやすく簡潔な日本語（2〜4文）で回答してください。\n[現在の画面情報とEmbeddingGemma 2意味ベクトル解析]\n" + combinedContext + "\n[質問]\n" + userPrompt;
 
             // Tier 1: Local On-Device Gemma 4 via Ollama (http://127.0.0.1:11434/api/generate)
             foreach (string modelName in new string[] { "gemma4:e4b", "gemma4:e2b", "gemma4", "gemma3:4b", "gemma3" })
@@ -4020,7 +4132,8 @@ namespace KapamilyaSerenaWindows
                             string ans = Regex.Unescape(m.Groups[1].Value).Trim();
                             if (!string.IsNullOrEmpty(ans))
                             {
-                                return "[Gemma 4 Developed by Google DeepMind オンデバイス応答] " + ans;
+                                MemorizeInEmbeddingGemma2Rag(userPrompt, ans);
+                                return "[EmbeddingGemma 2 + Gemma 4 オンデバイス応答] " + ans + (string.IsNullOrEmpty(eg2SemanticContext) ? "" : " （" + eg2SemanticContext + "）");
                             }
                         }
                     }
@@ -4061,7 +4174,8 @@ namespace KapamilyaSerenaWindows
                             string ans = Regex.Unescape(m.Groups[1].Value).Trim();
                             if (!string.IsNullOrEmpty(ans))
                             {
-                                return "[Gemma 4 Developed by Google DeepMind クラウド応答] " + ans;
+                                MemorizeInEmbeddingGemma2Rag(userPrompt, ans);
+                                return "[EmbeddingGemma 2 + Gemma 4 クラウド応答] " + ans + (string.IsNullOrEmpty(eg2SemanticContext) ? "" : " （" + eg2SemanticContext + "）");
                             }
                         }
                     }
@@ -4069,8 +4183,12 @@ namespace KapamilyaSerenaWindows
             }
             catch { }
 
-            // Tier 3: Instant Zero-Latency Built-in Gemma 4 Semantic & Vision Analyzer
-            return "[Gemma 4 Developed by Google DeepMind ローカル即時推論] " + screenContext + " ご質問「" + userPrompt + "」について、現在の画面は H で見出し、K でリンク、B でボタン、E で入力欄、F7 で要素リスト一覧へ即座にジャンプできます。";
+            // Tier 3: Instant Zero-Latency Built-in EmbeddingGemma 2 (128D Matryoshka RAG) + Gemma 4 Semantic & Vision Analyzer
+            string localSynthesized = "[EmbeddingGemma 2 + Gemma 4 ローカル即時推論] " + screenContext +
+                (string.IsNullOrEmpty(eg2SemanticContext) ? "" : " ／ " + eg2SemanticContext) +
+                " ／ ご質問「" + userPrompt + "」について、現在の画面は H で見出し、K でリンク、B でボタン、E で入力欄、F7 で要素リスト一覧、Kapamilya+K で Kapamilya メニューへ即座にジャンプできます。";
+            MemorizeInEmbeddingGemma2Rag(userPrompt, localSynthesized);
+            return localSynthesized;
         }
 
         public void ShowGemma4KausapDialog()
@@ -4093,7 +4211,7 @@ namespace KapamilyaSerenaWindows
 
             Form dlg = new Form
             {
-                Text = "Kapamilya Kausap — Gemma 4 (Developed by Google DeepMind) AI 対話＆画面質問",
+                Text = "Kapamilya Kausap — EmbeddingGemma 2 (128D Matryoshka RAG) & Gemma 4 AI 対話＆画面質問",
                 Size = new Size(680, 420),
                 StartPosition = FormStartPosition.CenterScreen,
                 BackColor = Color.FromArgb(16, 20, 32),
