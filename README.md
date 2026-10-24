@@ -13,14 +13,20 @@
 
 **Kapamilya Serena** (`Kapamilya-Serena-Windows-Setup.exe` / `KapamilyaSerena.exe`) is a full-hierarchy native Windows 11 / Windows 10 / Windows 8.1 AI screen reader equipped with **EmbeddingGemma 2 + Gemma 4 (Developed by Google DeepMind)**, customizable **Kapamilya Modifier Keys (`無変換 Muhenkan` + `Insert` default, `CapsLock` / `変換 Henkan` selectable)**, the **🌺 Kapamilya Menu (`Kapamilya + N`)**, **Kapamilya Exclusive Features**, deep Windows UIA/MSAA/Win32 hierarchy inspection, and Secure Desktop (`Winlogon`) & UAC (`consent.exe`) support.
 
-### 1. ⌨️ Kapamilya 修飾キー（標準：`無変換` ＋ `Insert` ／ `CapsLock`・`変換` も選択可能）＆ 🌺 Kapamilya メニュー (`Kapamilya + N`)
+### 1. ⌨️ Kapamilya 修飾キー（標準：`無変換` ＋ `Insert` ／ `CapsLock`・`変換` も選択可能）＆ 🌺 Kapamilya メニュー (`Kapamilya + K`)
 - **選べる Kapamilya 修飾キー (`Kapamilya + M` またはメイン画面のチェックボックス)**:
   - **初期設定**: 日本語キーボードで親指1つで押せる **「無変換 (`Muhenkan`)」** と、デスクトップ・テンキー標準の **「`Insert`」** の両方が最初から有効です。
   - **ノートPC配列対応**: `無変換` や `Insert` がないキーボードのために、**「`CapsLock`（英数）」** や **「`変換` (`Henkan`)」** もチェックボックスで自由に有効化・保存できます。
-- **🌺 Kapamilya メニュー (`Kapamilya + N` / `無変換 + N` / `Insert + N` / `CapsLock + N` / トレイアイコン)**:
-  - 上下矢印キーと `Enter` だけで全20項目（環境設定、Kapamilya独自AI機能、Windows深部構造ツール、Kapamilya音楽BGM、README/HTMLガイド、終了・再起動）に即座にアクセスできます。
-- **NVDA 互換の `Kapamilya + キー` 操作体系**:
-  - `Kapamilya + N` : Kapamilya メニューを開く
+- **🌺 Kapamilya メニュー (`Kapamilya + K` / `無変換 + K` / `Insert + K` / `CapsLock + K` / トレイアイコン)**:
+  - **Kapamilya** の頭文字 **`K`** でいつでも一発起動！（`Kapamilya + N` でも開けます）。上下矢印キーと `Enter` だけで全20項目（環境設定、Kapamilya独自AI機能、Windows深部構造ツール、Kapamilya音楽BGM、README/HTMLガイド、終了・再起動）に即座にアクセスできます。
+- **全世界 IME（日本語・中国語・韓国語・多言語インプットメソッド `imm32.dll` + UIA）＆ 単体矢印キー完全対応**:
+  - **スペースキー / 変換キー**: IME 変換候補と一文字ずつの「漢字詳細読み」を即座に読み上げます。
+  - **Enter キー（確定時）**: IME で変換・確定した文字列をそのまま「確定：〇〇」と読み上げます。
+  - **上下矢印キー（`↑` / `↓` 単体）**: 行移動（現在行のテキストを1行まるごと読み上げ）。
+  - **左右矢印キー（`←` / `→` 単体）**: 1文字読み（移動先の1文字を JIS X 0208 漢字詳細読み付きで読み上げ）。
+  - **全世界 IME モード切替通知**: 日本語（全角ひらがな・全角カタカナ・半角英数）、中国語（簡体字ピンイン・繁体字注音/倉頡）、韓国語（ハングル・韓字）、英語、フィリピン・タガログ語、スペイン語など全世界の IME 切替を自動アナウンスします。
+- **`Kapamilya + キー` 操作体系**:
+  - `Kapamilya + K` (または `N`) : 🌺 Kapamilya メニューを開く
   - `Kapamilya + Q` : 終了・再起動ダイアログを開く
   - `Kapamilya + S` : 読み上げモード切替（`しゃべる` → `ビープ音` → `オフ`）
   - `Kapamilya + 1` : 入力ヘルプモード切替（押したキーの名前と機能を音声で案内）
@@ -32,6 +38,7 @@
   - `Kapamilya + Down` / `A` : 現在位置から全文読み上げ
   - `Kapamilya + C` : クリップボード読み上げ
   - `Kapamilya + F12` : 現在時刻・日付・バッテリー状態読み上げ
+  - `Kapamilya + J` : フォーカス文字の漢字詳細読み
 
 ### 2. 🌟 Kapamilya Serena 独自機能（単なるクローンではない、NVDA・JAWS を超える独自体験）
 1. **🔐 `Kapamilya + O` — 0秒 ワンタイムパスワード (OTP / 認証コード) 自動抽出＆コピー**:

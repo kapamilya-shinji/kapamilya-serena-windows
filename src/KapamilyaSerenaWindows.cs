@@ -357,6 +357,56 @@ namespace KapamilyaSerenaWindows
         private static extern int AccessibleObjectFromWindow(
             IntPtr hwnd, uint dwId, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object ppvObject);
 
+        // Universal Worldwide IME Native API (imm32.dll + user32.dll GUIThreadInfo & KeyboardLayout)
+        [DllImport("imm32.dll")]
+        private static extern IntPtr ImmGetContext(IntPtr hWnd);
+
+        [DllImport("imm32.dll")]
+        private static extern bool ImmReleaseContext(IntPtr hWnd, IntPtr hIMC);
+
+        [DllImport("imm32.dll", CharSet = CharSet.Unicode)]
+        private static extern int ImmGetCompositionStringW(IntPtr hIMC, uint dwIndex, byte[] lpBuf, uint dwBufLen);
+
+        [DllImport("imm32.dll")]
+        private static extern bool ImmGetOpenStatus(IntPtr hIMC);
+
+        [DllImport("imm32.dll")]
+        private static extern bool ImmGetConversionStatus(IntPtr hIMC, out uint lpfdwConversion, out uint lpfdwSentence);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetKeyboardLayout(uint idThread);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT_WIN32
+        {
+            public int left;
+            public int top;
+            public int right;
+            public int bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GUITHREADINFO
+        {
+            public int cbSize;
+            public uint flags;
+            public IntPtr hwndActive;
+            public IntPtr hwndFocus;
+            public IntPtr hwndCapture;
+            public IntPtr hwndMenuOwner;
+            public IntPtr hwndMoveSize;
+            public IntPtr hwndCaret;
+            public RECT_WIN32 rcCaret;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO lpgui);
+
+        private const uint GCS_COMPREADSTR = 0x0001;
+        private const uint GCS_COMPSTR = 0x0008;
+        private const uint GCS_RESULTREADSTR = 0x0200;
+        private const uint GCS_RESULTSTR = 0x0800;
+
         private const int UOI_NAME = 2;
         private const uint DESKTOP_READOBJECTS = 0x0001;
         private const uint DESKTOP_SWITCHDESKTOP = 0x0100;
@@ -492,6 +542,8 @@ namespace KapamilyaSerenaWindows
         private DateTime _virtualBufferBuiltTime = DateTime.MinValue;
         private readonly List<VirtualBufferEntry> _virtualLines = new List<VirtualBufferEntry>();
         private int _virtualLineIndex = -1;
+        private int _virtualCharIndex = -1;
+        private string _lastImeCompositionText = "";
 
         private int _headingBrowseIndex = -1;
 
@@ -892,7 +944,7 @@ namespace KapamilyaSerenaWindows
             btnNextGenSuite.BackColor = Color.FromArgb(92, 28, 88);
             btnNextGenSuite.Click += (s, e) => ShowNextGenAiHorizonSuiteDialog();
 
-            Button btnKapamilyaMenu = CreateActionButton("🌺 Kapamilya メニュー (無変換+N / Insert+N)", new Point(400, 560), new Size(365, 42));
+            Button btnKapamilyaMenu = CreateActionButton("🌺 Kapamilya メニュー (無変換+K / Insert+K)", new Point(400, 560), new Size(365, 42));
             btnKapamilyaMenu.BackColor = Color.FromArgb(148, 42, 68);
             btnKapamilyaMenu.Click += (s, e) => ShowKapamilyaMenuDialog();
 
@@ -1003,7 +1055,7 @@ namespace KapamilyaSerenaWindows
             this.Controls.Add(lblHeader);
 
             ContextMenuStrip trayMenu = new ContextMenuStrip();
-            trayMenu.Items.Add("🌺 Kapamilya メニューを開く (無変換+N / Insert+N)", null, (s, e) => ShowKapamilyaMenuDialog());
+            trayMenu.Items.Add("🌺 Kapamilya メニューを開く (Kapamilya+K : 無変換+K / Insert+K)", null, (s, e) => ShowKapamilyaMenuDialog());
             trayMenu.Items.Add("⌨️ 修飾キー設定 (無変換 / Insert / CapsLock / 変換)", null, (s, e) => ShowModifierKeySettingsDialog());
             trayMenu.Items.Add("🧠 Kapamilya Kausap — Gemma 4 画面質問 (Kapamilya+G)", null, (s, e) => ShowGemma4KausapDialog());
             trayMenu.Items.Add("🔐 0秒 OTP・認証コード自動抽出＆コピー (Kapamilya+O)", null, (s, e) => ExtractAndCopyOtpFromScreen());
@@ -1016,7 +1068,7 @@ namespace KapamilyaSerenaWindows
 
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena v5.0.0 — Kapamilya メニュー (無変換+N / Insert+N)",
+                Text = "Kapamilya Serena v5.0.0 — Kapamilya メニュー (無変換+K / Insert+K)",
                 Icon = SystemIcons.Shield,
                 ContextMenuStrip = trayMenu,
                 Visible = true
@@ -1053,7 +1105,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 1. Low-Level Keyboard Hook (Kapamilya Modifier Key + Browse Mode Quick Keys + Key Echo)
+        // 1. Low-Level Keyboard Hook (Kapamilya Modifier Key + Universal IME + Browse/Focus Keys)
         // ====================================================================
         private void InitializeKeyboardHook()
         {
@@ -1150,6 +1202,18 @@ namespace KapamilyaSerenaWindows
                         }
                     }
 
+                    // 0.8. Worldwide IME Mode Toggle Keys (半角/全角, かな, 英数, 韓国語 Hangul/Hanja, Win+Space)
+                    if (vkCode == 0xF3 || vkCode == 0xF4 || vkCode == 0x19 || vkCode == 0x15 || vkCode == 0xF2 ||
+                        (win && key == Keys.Space) || (alt && (key == Keys.LShiftKey || key == Keys.RShiftKey || key == Keys.ShiftKey)))
+                    {
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            Thread.Sleep(65);
+                            AnnounceWorldwideImeModeStatus();
+                        });
+                        return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+                    }
+
                     // 1. Single Control key press immediately stops speech
                     if ((key == Keys.LControlKey || key == Keys.RControlKey || key == Keys.ControlKey) && !shift && !alt && !win)
                     {
@@ -1166,18 +1230,15 @@ namespace KapamilyaSerenaWindows
                     // 2. Escape in Focus Mode switches back to Browse Mode!
                     if (!ctrl && !shift && key == Keys.Escape && !_isBrowseMode)
                     {
+                        _lastImeCompositionText = "";
                         SetBrowseOrFocusMode(browseMode: true, announce: true, reason: "エスケープキーにより閲覧用のブラウズモードへ切り替えました。文字入力はオフです。");
                         return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
                     }
 
                     // 3. In Browse Mode (文字を打てない閲覧場所):
-                    //    - Complete Upstream NVDA (nvaccess/nvda, GPLv2) 22 Single-Key Quick Navigation Suite:
-                    //      H (見出し), 1-6 (見出しレベル1-6), L (リスト), I (リスト項目), T (テーブル・表),
-                    //      K (リンク), U (未訪問リンク), V (訪問済みリンク), F (フォーム要素), E (文字入力欄),
-                    //      B (ボタン), X (チェックボックス), C (コンボボックス), R (ラジオボタン),
-                    //      G (画像・グラフィック), Q (引用ブロック), D (ランドマーク領域), M (フレーム),
-                    //      S (区切り線), N (非リンク本文ブロック), O (埋め込みオブジェクト), F7 (要素リスト)
-                    //    - Up / Down Arrow: Virtual Buffer Line-by-Line reading across Antigravity, Web Browsers, and any Window!
+                    //    - Complete Upstream NVDA (nvaccess/nvda, GPLv2) 22 Single-Key Quick Navigation Suite
+                    //    - Up / Down Arrow単体: 行移動 (1行読み)
+                    //    - Left / Right Arrow単体: 1文字読み (＋漢字詳細読み)
                     if (_isBrowseMode && !ctrl)
                     {
                         if (key == Keys.F7) { this.BeginInvoke(new Action(ShowElementsListDialog)); return (IntPtr)1; }
@@ -1214,9 +1275,20 @@ namespace KapamilyaSerenaWindows
                             ThreadPool.QueueUserWorkItem(_ => StepVirtualBufferLine(delta));
                             return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
                         }
+
+                        if (key == Keys.Left || key == Keys.Right)
+                        {
+                            int charDelta = (key == Keys.Right) ? 1 : -1;
+                            ThreadPool.QueueUserWorkItem(_ => StepVirtualBufferCharacter(charDelta));
+                            return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+                        }
                     }
 
-                    // 4. Handle Arrow Keys in Focus Mode (or Left/Right in any mode) for Character / IME Candidate Reading
+                    // 4. Focus Mode (文字入力欄) & Universal IME Handling:
+                    //    - Left / Right Arrow単体: 1文字読み＋漢字詳細読み
+                    //    - Up / Down Arrow単体: 行移動（1行読み）またはIME変換候補移動読み
+                    //    - Space / 変換キー: IME変換候補＋漢字詳細読み
+                    //    - Enterキー: IME確定文字列をそのまま読み上げ！
                     if (!ctrl && (key == Keys.Left || key == Keys.Right))
                     {
                         ThreadPool.QueueUserWorkItem(_ =>
@@ -1225,7 +1297,7 @@ namespace KapamilyaSerenaWindows
                             ReadCaretCharacterWithKanjiDetail();
                         });
                     }
-                    else if (!ctrl && !_isBrowseMode && (key == Keys.Up || key == Keys.Down || key == Keys.Space))
+                    else if (!ctrl && !_isBrowseMode && (key == Keys.Up || key == Keys.Down || key == Keys.Space || vkCode == 0x1C))
                     {
                         ThreadPool.QueueUserWorkItem(_ =>
                         {
@@ -1233,14 +1305,210 @@ namespace KapamilyaSerenaWindows
                             CheckAndAnnounceImeCandidateOrLine(key);
                         });
                     }
+                    else if (!ctrl && !_isBrowseMode && key == Keys.Return)
+                    {
+                        string preCommitComp = _lastImeCompositionText;
+                        string preImmComp = GetImmStringFromActiveFocus(GCS_COMPSTR);
+                        if (!string.IsNullOrWhiteSpace(preImmComp)) preCommitComp = preImmComp;
+
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            Thread.Sleep(50);
+                            AnnounceImeCommittedResultOrEnter(preCommitComp);
+                        });
+                    }
                     else if (_keyEchoEnabled && !ctrl && !_isBrowseMode)
                     {
                         HandleTypingKeyEcho(key, shift);
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            Thread.Sleep(45);
+                            TrackActiveImeCompositionString();
+                        });
                     }
                 }
                 catch { }
             }
             return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+        }
+
+        private IntPtr GetActiveFocusedOrCaretHwnd(out uint activeThreadId)
+        {
+            activeThreadId = 0;
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return IntPtr.Zero;
+                uint pid;
+                activeThreadId = GetWindowThreadProcessId(fg, out pid);
+                GUITHREADINFO gti = new GUITHREADINFO();
+                gti.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+                if (GetGUIThreadInfo(activeThreadId, ref gti))
+                {
+                    if (gti.hwndCaret != IntPtr.Zero) return gti.hwndCaret;
+                    if (gti.hwndFocus != IntPtr.Zero) return gti.hwndFocus;
+                    if (gti.hwndActive != IntPtr.Zero) return gti.hwndActive;
+                }
+                return fg;
+            }
+            catch
+            {
+                return GetForegroundWindow();
+            }
+        }
+
+        private string GetImmStringFromActiveFocus(uint gcsFlag)
+        {
+            try
+            {
+                uint tid;
+                IntPtr hwnd = GetActiveFocusedOrCaretHwnd(out tid);
+                if (hwnd == IntPtr.Zero) return "";
+                IntPtr hIMC = ImmGetContext(hwnd);
+                if (hIMC == IntPtr.Zero) return "";
+                try
+                {
+                    int byteLen = ImmGetCompositionStringW(hIMC, gcsFlag, null, 0);
+                    if (byteLen > 0 && byteLen < 4096)
+                    {
+                        byte[] buf = new byte[byteLen];
+                        int copied = ImmGetCompositionStringW(hIMC, gcsFlag, buf, (uint)byteLen);
+                        if (copied > 0)
+                        {
+                            return Encoding.Unicode.GetString(buf, 0, copied).TrimEnd('\0').Trim();
+                        }
+                    }
+                }
+                finally
+                {
+                    ImmReleaseContext(hwnd, hIMC);
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private void TrackActiveImeCompositionString()
+        {
+            try
+            {
+                string comp = GetImmStringFromActiveFocus(GCS_COMPSTR);
+                if (!string.IsNullOrWhiteSpace(comp))
+                {
+                    _lastImeCompositionText = comp;
+                }
+            }
+            catch { }
+        }
+
+        private void AnnounceWorldwideImeModeStatus()
+        {
+            try
+            {
+                uint tid;
+                IntPtr hwnd = GetActiveFocusedOrCaretHwnd(out tid);
+                IntPtr hkl = GetKeyboardLayout(tid);
+                int langId = ((int)hkl.ToInt64()) & 0xFFFF;
+                int primaryLang = langId & 0x3FF;
+
+                bool imeOpen = false;
+                uint convMode = 0;
+                uint sentMode = 0;
+                if (hwnd != IntPtr.Zero)
+                {
+                    IntPtr hIMC = ImmGetContext(hwnd);
+                    if (hIMC != IntPtr.Zero)
+                    {
+                        imeOpen = ImmGetOpenStatus(hIMC);
+                        ImmGetConversionStatus(hIMC, out convMode, out sentMode);
+                        ImmReleaseContext(hwnd, hIMC);
+                    }
+                }
+
+                string langName = "多言語キーボード";
+                if (langId == 0x0411 || primaryLang == 0x11)
+                {
+                    if (!imeOpen)
+                    {
+                        SpeakMultilingual("日本語 IME：半角英数（直接入力）", interrupt: true);
+                        return;
+                    }
+                    bool isKatakana = (convMode & 0x0002) != 0;
+                    bool isFullWidth = (convMode & 0x0008) != 0;
+                    string modeDesc = isKatakana ? (isFullWidth ? "全角カタカナ入力" : "半角カタカナ入力") : "全角ひらがな（漢字変換）入力";
+                    SpeakMultilingual("日本語 IME オン：" + modeDesc, interrupt: true);
+                    return;
+                }
+                else if (langId == 0x0804) langName = "中国語（簡体字・ピンイン IME）";
+                else if (langId == 0x0404 || langId == 0x0C04) langName = "中国語（繁体字・注音/倉頡 IME）";
+                else if (langId == 0x0412 || primaryLang == 0x12) langName = imeOpen ? "韓国語（ハングル・韓字変換 IME オン）" : "韓国語（英数直接入力）";
+                else if (primaryLang == 0x09) langName = "英語キーボード（English Direct Input）";
+                else if (langId == 0x0464) langName = "フィリピン・タガログ語キーボード（Filipino / Tagalog）";
+                else if (primaryLang == 0x0A) langName = "スペイン語キーボード（Español）";
+
+                SpeakMultilingual("入力メソッド切替: " + langName, interrupt: true);
+            }
+            catch { }
+        }
+
+        private void AnnounceImeCommittedResultOrEnter(string preCommitComposition)
+        {
+            try
+            {
+                if (_isCurrentlyPasswordOrPinField)
+                {
+                    SpeakMultilingual("ピン確定", interrupt: true);
+                    return;
+                }
+
+                // 1. Check imm32 GCS_RESULTSTR (committed IME string)
+                string committed = GetImmStringFromActiveFocus(GCS_RESULTSTR);
+
+                // 2. Fallback: if GCS_COMPSTR was active right before Enter and is now cleared (committed)
+                if (string.IsNullOrWhiteSpace(committed) && !string.IsNullOrWhiteSpace(preCommitComposition))
+                {
+                    string afterComp = GetImmStringFromActiveFocus(GCS_COMPSTR);
+                    if (string.IsNullOrWhiteSpace(afterComp))
+                    {
+                        committed = preCommitComposition;
+                    }
+                }
+
+                _lastImeCompositionText = "";
+
+                if (!string.IsNullOrWhiteSpace(committed))
+                {
+                    PlayFocusChime(0.5f, 0.45f);
+                    SpeakMultilingual("確定: " + committed, interrupt: true);
+                    return;
+                }
+
+                // 3. Check if caret is in a single-line or multi-line text field and read the committed line/value if non-empty
+                AutomationElement focused = AutomationElement.FocusedElement;
+                if (focused != null && !focused.Current.IsPassword)
+                {
+                    object patternObj;
+                    if (focused.TryGetCurrentPattern(TextPattern.Pattern, out patternObj))
+                    {
+                        TextPattern tp = (TextPattern)patternObj;
+                        System.Windows.Automation.Text.TextPatternRange[] ranges = tp.GetSelection();
+                        if (ranges != null && ranges.Length > 0)
+                        {
+                            System.Windows.Automation.Text.TextPatternRange clone = ranges[0].Clone();
+                            clone.ExpandToEnclosingUnit(System.Windows.Automation.Text.TextUnit.Line);
+                            string lineStr = (clone.GetText(128) ?? "").Trim();
+                            if (!string.IsNullOrEmpty(lineStr))
+                            {
+                                SpeakMultilingual("確定: " + lineStr, interrupt: true);
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                SpeakMultilingual("エンター", interrupt: true);
+            }
+            catch { }
         }
 
         private void HandleTypingKeyEcho(Keys key, bool shift)
@@ -1269,8 +1537,7 @@ namespace KapamilyaSerenaWindows
                     SpeakMultilingual("デリート", interrupt: true);
                     break;
                 case Keys.Return:
-                    SpeakMultilingual("エンター", interrupt: true);
-                    break;
+                    break; // Handled by AnnounceImeCommittedResultOrEnter
                 case Keys.Tab:
                     break; // Focus hook announces the newly focused control
                 case Keys.Escape:
@@ -1294,10 +1561,64 @@ namespace KapamilyaSerenaWindows
             }
         }
 
+        private void StepVirtualBufferCharacter(int charDelta)
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return;
+
+                if (fg != _virtualBufferWindowHandle || _virtualLines.Count == 0 || (DateTime.Now - _virtualBufferBuiltTime).TotalSeconds > 6.0)
+                {
+                    RebuildVirtualBufferForForegroundWindow(fg);
+                }
+
+                if (_virtualLines.Count == 0) return;
+                if (_virtualLineIndex < 0 || _virtualLineIndex >= _virtualLines.Count)
+                {
+                    _virtualLineIndex = 0;
+                }
+
+                string lineText = _virtualLines[_virtualLineIndex].Text ?? "";
+                if (string.IsNullOrEmpty(lineText)) return;
+
+                if (_virtualCharIndex < 0)
+                {
+                    _virtualCharIndex = (charDelta > 0) ? 0 : lineText.Length - 1;
+                }
+                else
+                {
+                    _virtualCharIndex += charDelta;
+                }
+
+                if (_virtualCharIndex < 0)
+                {
+                    _virtualCharIndex = 0;
+                }
+                else if (_virtualCharIndex >= lineText.Length)
+                {
+                    _virtualCharIndex = lineText.Length - 1;
+                }
+
+                char c = lineText[_virtualCharIndex];
+                string detail = _autoKanjiDetailOnArrowAndIme ? GetCharacterDetailedReading(c) : c.ToString();
+                SpeakMultilingual(detail, interrupt: true);
+            }
+            catch { }
+        }
+
         private void ReadCaretCharacterWithKanjiDetail()
         {
             try
             {
+                // 1. If IME composition is active while moving Left/Right inside uncommitted text
+                string immComp = GetImmStringFromActiveFocus(GCS_COMPSTR);
+                if (!string.IsNullOrWhiteSpace(immComp) && immComp.Length == 1)
+                {
+                    SpeakMultilingual(GetCharacterDetailedReading(immComp[0]), interrupt: true);
+                    return;
+                }
+
                 AutomationElement focused = AutomationElement.FocusedElement;
                 if (focused == null) return;
 
@@ -1307,7 +1628,7 @@ namespace KapamilyaSerenaWindows
                     return;
                 }
 
-                // Try UIAutomation TextPattern first
+                // 2. Try UIAutomation TextPattern first (1-character reading at caret)
                 object patternObj;
                 if (focused.TryGetCurrentPattern(TextPattern.Pattern, out patternObj))
                 {
@@ -1328,55 +1649,133 @@ namespace KapamilyaSerenaWindows
                     }
                 }
 
-                // Fallback: ValuePattern
+                // 3. Fallback: step character in ValuePattern or Virtual Buffer
                 if (focused.TryGetCurrentPattern(ValuePattern.Pattern, out patternObj))
                 {
                     ValuePattern vp = (ValuePattern)patternObj;
                     string val = vp.Current.Value;
                     if (!string.IsNullOrEmpty(val))
                     {
-                        SpeakMultilingual(ExplainWordKanjiDetail(val), interrupt: true);
+                        if (_virtualCharIndex < 0 || _virtualCharIndex >= val.Length) _virtualCharIndex = 0;
+                        char c = val[_virtualCharIndex];
+                        _virtualCharIndex = (_virtualCharIndex + 1) % val.Length;
+                        SpeakMultilingual(GetCharacterDetailedReading(c), interrupt: true);
+                        return;
                     }
                 }
             }
             catch { }
         }
 
+        private string TryGetModernUiaImeCandidateSelection()
+        {
+            try
+            {
+                // Check Windows 10/11 Modern IME Candidate Window (InputMethodCandidateWindow / CoreInput)
+                IntPtr candWnd = FindWindow("Windows.UI.Core.CoreWindow", null);
+                if (candWnd != IntPtr.Zero)
+                {
+                    AutomationElement candRoot = AutomationElement.FromHandle(candWnd);
+                    if (candRoot != null)
+                    {
+                        AutomationElementCollection items = candRoot.FindAll(
+                            TreeScope.Descendants,
+                            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
+                        if (items != null)
+                        {
+                            for (int i = 0; i < Math.Min(items.Count, 30); i++)
+                            {
+                                try
+                                {
+                                    AutomationElement item = items[i];
+                                    object selObj;
+                                    if (item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out selObj))
+                                    {
+                                        if (((SelectionItemPattern)selObj).Current.IsSelected)
+                                        {
+                                            string nm = (item.Current.Name ?? "").Trim();
+                                            if (!string.IsNullOrEmpty(nm)) return nm;
+                                        }
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
         private void CheckAndAnnounceImeCandidateOrLine(Keys key)
         {
             try
             {
-                AutomationElement focused = AutomationElement.FocusedElement;
-                if (focused == null) return;
+                // 1. Check Spacebar / Convert key or Up/Down in IME conversion (imm32 GCS_COMPSTR + UIA Candidate Window)
+                string uiaCand = TryGetModernUiaImeCandidateSelection();
+                string immComp = GetImmStringFromActiveFocus(GCS_COMPSTR);
 
-                // Check if focused or active list item is an IME candidate
-                string name = (focused.Current.Name ?? "").Trim();
-                string cls = (focused.Current.ClassName ?? "").ToLowerInvariant();
-                if (cls.Contains("candidate") || cls.Contains("ime") || cls.Contains(" popup"))
+                AutomationElement focused = AutomationElement.FocusedElement;
+                string focusedName = (focused != null ? (focused.Current.Name ?? "") : "").Trim();
+                string focusedCls = (focused != null ? (focused.Current.ClassName ?? "") : "").ToLowerInvariant();
+                bool isFocusedCandidatePopup = focusedCls.Contains("candidate") || focusedCls.Contains("ime") || focusedCls.Contains("popup");
+
+                string activeCandidate = !string.IsNullOrEmpty(uiaCand) ? uiaCand :
+                                         (isFocusedCandidatePopup && !string.IsNullOrEmpty(focusedName)) ? focusedName :
+                                         ((key == Keys.Space || (int)key == 0x1C) && !string.IsNullOrEmpty(immComp)) ? immComp : "";
+
+                if (!string.IsNullOrEmpty(activeCandidate))
                 {
-                    if (!string.IsNullOrEmpty(name))
-                    {
-                        string detail = ExplainWordKanjiDetail(name);
-                        SpeakMultilingual("変換候補: " + name + "、" + detail, interrupt: true);
-                        return;
-                    }
+                    _lastImeCompositionText = activeCandidate;
+                    string detail = ExplainWordKanjiDetail(activeCandidate);
+                    SpeakMultilingual("変換候補: " + activeCandidate + "、" + detail, interrupt: true);
+                    return;
                 }
 
+                // 2. If Up or Down arrow pressed in normal text editing (no IME candidate popup active), read the current line!
                 if (key == Keys.Up || key == Keys.Down)
                 {
-                    object patternObj;
-                    if (focused.TryGetCurrentPattern(TextPattern.Pattern, out patternObj))
+                    if (!string.IsNullOrEmpty(immComp))
                     {
-                        TextPattern tp = (TextPattern)patternObj;
-                        System.Windows.Automation.Text.TextPatternRange[] ranges = tp.GetSelection();
-                        if (ranges != null && ranges.Length > 0)
+                        _lastImeCompositionText = immComp;
+                        string detail = ExplainWordKanjiDetail(immComp);
+                        SpeakMultilingual("変換候補: " + immComp + "、" + detail, interrupt: true);
+                        return;
+                    }
+
+                    if (focused != null)
+                    {
+                        object patternObj;
+                        if (focused.TryGetCurrentPattern(TextPattern.Pattern, out patternObj))
                         {
-                            System.Windows.Automation.Text.TextPatternRange clone = ranges[0].Clone();
-                            clone.ExpandToEnclosingUnit(System.Windows.Automation.Text.TextUnit.Line);
-                            string lineStr = (clone.GetText(256) ?? "").Trim();
-                            if (!string.IsNullOrEmpty(lineStr))
+                            TextPattern tp = (TextPattern)patternObj;
+                            System.Windows.Automation.Text.TextPatternRange[] ranges = tp.GetSelection();
+                            if (ranges != null && ranges.Length > 0)
                             {
-                                SpeakMultilingual(lineStr, interrupt: true);
+                                System.Windows.Automation.Text.TextPatternRange clone = ranges[0].Clone();
+                                clone.ExpandToEnclosingUnit(System.Windows.Automation.Text.TextUnit.Line);
+                                string lineStr = (clone.GetText(256) ?? "").Trim();
+                                if (!string.IsNullOrEmpty(lineStr))
+                                {
+                                    SpeakMultilingual(lineStr, interrupt: true);
+                                    return;
+                                }
+                            }
+                        }
+
+                        if (focused.TryGetCurrentPattern(ValuePattern.Pattern, out patternObj))
+                        {
+                            string val = (((ValuePattern)patternObj).Current.Value ?? "").Trim();
+                            if (!string.IsNullOrEmpty(val))
+                            {
+                                string[] lines = val.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                                if (lines.Length > 0)
+                                {
+                                    int delta = (key == Keys.Down) ? 1 : -1;
+                                    _virtualLineIndex = Math.Max(0, Math.Min(lines.Length - 1, _virtualLineIndex + delta));
+                                    SpeakMultilingual(lines[_virtualLineIndex], interrupt: true);
+                                }
                             }
                         }
                     }
@@ -1389,7 +1788,8 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
-                string target = _lastFocusedText;
+                string target = GetImmStringFromActiveFocus(GCS_COMPSTR);
+                if (string.IsNullOrWhiteSpace(target)) target = _lastFocusedText;
                 if (string.IsNullOrWhiteSpace(target))
                 {
                     AutomationElement focused = AutomationElement.FocusedElement;
@@ -2696,6 +3096,7 @@ namespace KapamilyaSerenaWindows
                 }
 
                 _virtualLineIndex += delta;
+                _virtualCharIndex = -1;
                 if (_virtualLineIndex < 0)
                 {
                     _virtualLineIndex = 0;
@@ -5155,6 +5556,7 @@ namespace KapamilyaSerenaWindows
         {
             switch (key)
             {
+                case Keys.K:
                 case Keys.N:
                     this.BeginInvoke(new Action(ShowKapamilyaMenuDialog));
                     return true;
@@ -5239,7 +5641,7 @@ namespace KapamilyaSerenaWindows
                 case Keys.Tab:
                     ThreadPool.QueueUserWorkItem(_ => AnnounceDeepWindowsHierarchyInspector());
                     return true;
-                case Keys.K:
+                case Keys.J:
                     ThreadPool.QueueUserWorkItem(_ => AnnounceCurrentFocusedKanjiDetail());
                     return true;
                 case Keys.G:
@@ -5306,7 +5708,8 @@ namespace KapamilyaSerenaWindows
             {
                 switch (key)
                 {
-                    case Keys.N: desc = "Kapamilya メニューを開きます。環境設定、独自AI機能、深部構造ツール、ヘルプにアクセスできます。"; break;
+                    case Keys.K:
+                    case Keys.N: desc = "🌺 Kapamilya メニューを開きます（Kapamilya + K）。環境設定、独自AI機能、深部構造ツール、ヘルプにアクセスできます。"; break;
                     case Keys.Q: desc = "Kapamilya Serena の終了・再起動ダイアログを開きます。"; break;
                     case Keys.S: desc = "読み上げモードを「しゃべる」「ビープ音」「オフ」の順に切り替えます。"; break;
                     case Keys.Space: desc = "ブラウズモード（閲覧）とフォーカスモード（文字入力）を切り替えます。"; break;
@@ -5320,7 +5723,7 @@ namespace KapamilyaSerenaWindows
                     case Keys.C: desc = "クリップボードのテキストを読み上げます。"; break;
                     case Keys.F12: desc = "現在時刻・日付・バッテリー状態・稼働モードを読み上げます。"; break;
                     case Keys.Tab: desc = "現在のフォーカス要素の Windows 深部階層ツリーと UIA/MSAA 構造を解剖して読み上げます。"; break;
-                    case Keys.K: desc = "現在の文字または単語を JIS X 0208 9,307字辞書で漢字詳細読みします。"; break;
+                    case Keys.J: desc = "現在の文字または単語を JIS X 0208 9,307字辞書で漢字詳細読みします。"; break;
                     case Keys.G: desc = "Kapamilya Kausap（Gemma 4 AI 対話・画面相談室）を開きます。"; break;
                     case Keys.O: desc = "Kapamilya 独自機能: 画面やクリップボードからワンタイムパスワード（認証コード）を0秒で抽出してコピーします。"; break;
                     case Keys.P: desc = "Kapamilya 独自機能: AI アンチ・フィッシング＆詐欺画面検閲シールドを実行します。"; break;
@@ -5539,7 +5942,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // Kapamilya Menu Dialog (Kapamilya + N : 無変換+N / Insert+N / CapsLock+N)
+        // Kapamilya Menu Dialog (Kapamilya + K : 無変換+K / Insert+K / CapsLock+K)
         // ====================================================================
         public void ShowKapamilyaMenuDialog()
         {
@@ -5548,7 +5951,7 @@ namespace KapamilyaSerenaWindows
                 PlayFocusChime(0.5f, 0.65f);
                 Form dlg = new Form
                 {
-                    Text = "🌺 Kapamilya メニュー (Kapamilya Menu — 無変換+N / Insert+N / CapsLock+N)",
+                    Text = "🌺 Kapamilya メニュー (Kapamilya + K — 無変換+K / Insert+K / CapsLock+K)",
                     Size = new Size(760, 620),
                     StartPosition = FormStartPosition.CenterScreen,
                     BackColor = Color.FromArgb(16, 20, 32),
