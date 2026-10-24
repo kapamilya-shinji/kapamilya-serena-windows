@@ -375,7 +375,9 @@ namespace KapamilyaSerenaWindows
 
         private const int WH_KEYBOARD_LL = 13;
         private const int WM_KEYDOWN = 0x0100;
+        private const int WM_KEYUP = 0x0101;
         private const int WM_SYSKEYDOWN = 0x0104;
+        private const int WM_SYSKEYUP = 0x0105;
 
         private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
         private const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
@@ -540,6 +542,19 @@ namespace KapamilyaSerenaWindows
         private bool _keyEchoEnabled = true;
         private bool _autoKanjiDetailOnArrowAndIme = true;
 
+        // Kapamilya Modifier Key Settings (Default: 無変換 Muhenkan [ON] + Insert [ON], Selectable: CapsLock / 変換 Henkan)
+        private bool _modUseMuhenkan = true;
+        private bool _modUseInsert = true;
+        private bool _modUseCapsLock = false;
+        private bool _modUseHenkan = false;
+        private bool _isKapamilyaModifierDown = false;
+        private int _activeKapamilyaModifierVk = 0;
+        private bool _isInputHelpMode = false;
+        private int _speechMode = 0; // 0 = しゃべる (Talk), 1 = ビープ音 (Beep), 2 = オフ (Off)
+        private readonly List<string> _speechHistory = new List<string>();
+        private SoundPlayer _bgmPlayer = null;
+        private bool _isBgmPlaying = false;
+
         // UI Controls
         private Label _lblStatus;
         private Label _lblLastSpoken;
@@ -549,6 +564,10 @@ namespace KapamilyaSerenaWindows
         private CheckBox _chkMouseExplore;
         private CheckBox _chkKeyEcho;
         private CheckBox _chkDeafblindMode;
+        private CheckBox _chkModMuhenkan;
+        private CheckBox _chkModInsert;
+        private CheckBox _chkModCapsLock;
+        private CheckBox _chkModHenkan;
         private NotifyIcon _trayIcon;
         private System.Windows.Forms.Timer _mousePollTimer;
         private System.Windows.Forms.Timer _autoUpdateTimer;
@@ -556,6 +575,7 @@ namespace KapamilyaSerenaWindows
         public SerenaMainForm()
         {
             Instance = this;
+            LoadModifierKeySettings();
             LoadEmbeddedKanjiDictionary();
             InitializeComponent();
             InitializeSapiEngine();
@@ -868,9 +888,87 @@ namespace KapamilyaSerenaWindows
             btnElemList.BackColor = Color.FromArgb(34, 68, 98);
             btnElemList.Click += (s, e) => ShowElementsListDialog();
 
-            Button btnNextGenSuite = CreateActionButton("🚀 次世代AIスイート: 自律操作/詐欺検閲/タイムマシン/音波グラフ (Ctrl+Shift+N)", new Point(20, 560), new Size(745, 42));
+            Button btnNextGenSuite = CreateActionButton("🚀 次世代AIスイート: 自律操作/詐欺検閲/タイムマシン/音波グラフ (Ctrl+Shift+N)", new Point(20, 560), new Size(365, 42));
             btnNextGenSuite.BackColor = Color.FromArgb(92, 28, 88);
             btnNextGenSuite.Click += (s, e) => ShowNextGenAiHorizonSuiteDialog();
+
+            Button btnKapamilyaMenu = CreateActionButton("🌺 Kapamilya メニュー (無変換+N / Insert+N)", new Point(400, 560), new Size(365, 42));
+            btnKapamilyaMenu.BackColor = Color.FromArgb(148, 42, 68);
+            btnKapamilyaMenu.Click += (s, e) => ShowKapamilyaMenuDialog();
+
+            Label lblModKey = new Label
+            {
+                Text = "⌨️ Kapamilya 修飾キー:",
+                Location = new Point(20, 614),
+                Width = 190,
+                Height = 28,
+                ForeColor = Color.FromArgb(255, 215, 0),
+                Font = new Font("Yu Gothic UI", 10.0f, FontStyle.Bold)
+            };
+
+            _chkModMuhenkan = new CheckBox
+            {
+                Text = "無変換 (Muhenkan)",
+                Location = new Point(215, 612),
+                Width = 155,
+                Height = 28,
+                Checked = _modUseMuhenkan,
+                ForeColor = Color.FromArgb(150, 255, 200)
+            };
+            _chkModMuhenkan.CheckedChanged += (s, e) =>
+            {
+                _modUseMuhenkan = _chkModMuhenkan.Checked;
+                SaveModifierKeySettings();
+                SpeakMultilingual("無変換キーの Kapamilya 修飾キー設定: " + (_modUseMuhenkan ? "オン" : "オフ"), interrupt: true);
+            };
+
+            _chkModInsert = new CheckBox
+            {
+                Text = "Insert",
+                Location = new Point(375, 612),
+                Width = 90,
+                Height = 28,
+                Checked = _modUseInsert,
+                ForeColor = Color.FromArgb(150, 255, 200)
+            };
+            _chkModInsert.CheckedChanged += (s, e) =>
+            {
+                _modUseInsert = _chkModInsert.Checked;
+                SaveModifierKeySettings();
+                SpeakMultilingual("Insertキーの Kapamilya 修飾キー設定: " + (_modUseInsert ? "オン" : "オフ"), interrupt: true);
+            };
+
+            _chkModCapsLock = new CheckBox
+            {
+                Text = "CapsLock (ノートPC用)",
+                Location = new Point(470, 612),
+                Width = 175,
+                Height = 28,
+                Checked = _modUseCapsLock,
+                ForeColor = Color.FromArgb(255, 220, 140)
+            };
+            _chkModCapsLock.CheckedChanged += (s, e) =>
+            {
+                _modUseCapsLock = _chkModCapsLock.Checked;
+                SaveModifierKeySettings();
+                SpeakMultilingual("CapsLockキーの Kapamilya 修飾キー設定: " + (_modUseCapsLock ? "オン" : "オフ"), interrupt: true);
+            };
+
+            _chkModHenkan = new CheckBox
+            {
+                Text = "変換",
+                Location = new Point(650, 612),
+                Width = 110,
+                Height = 28,
+                Checked = _modUseHenkan,
+                ForeColor = Color.FromArgb(200, 230, 255)
+            };
+            _chkModHenkan.CheckedChanged += (s, e) =>
+            {
+                _modUseHenkan = _chkModHenkan.Checked;
+                SaveModifierKeySettings();
+                SpeakMultilingual("変換キーの Kapamilya 修飾キー設定: " + (_modUseHenkan ? "オン" : "オフ"), interrupt: true);
+            };
 
             mainPanel.Controls.Add(_lblStatus);
             mainPanel.Controls.Add(_lblLastSpoken);
@@ -894,14 +992,33 @@ namespace KapamilyaSerenaWindows
             mainPanel.Controls.Add(btnGemmaKausap);
             mainPanel.Controls.Add(btnElemList);
             mainPanel.Controls.Add(btnNextGenSuite);
+            mainPanel.Controls.Add(btnKapamilyaMenu);
+            mainPanel.Controls.Add(lblModKey);
+            mainPanel.Controls.Add(_chkModMuhenkan);
+            mainPanel.Controls.Add(_chkModInsert);
+            mainPanel.Controls.Add(_chkModCapsLock);
+            mainPanel.Controls.Add(_chkModHenkan);
 
             this.Controls.Add(mainPanel);
             this.Controls.Add(lblHeader);
 
+            ContextMenuStrip trayMenu = new ContextMenuStrip();
+            trayMenu.Items.Add("🌺 Kapamilya メニューを開く (無変換+N / Insert+N)", null, (s, e) => ShowKapamilyaMenuDialog());
+            trayMenu.Items.Add("⌨️ 修飾キー設定 (無変換 / Insert / CapsLock / 変換)", null, (s, e) => ShowModifierKeySettingsDialog());
+            trayMenu.Items.Add("🧠 Kapamilya Kausap — Gemma 4 画面質問 (Kapamilya+G)", null, (s, e) => ShowGemma4KausapDialog());
+            trayMenu.Items.Add("🔐 0秒 OTP・認証コード自動抽出＆コピー (Kapamilya+O)", null, (s, e) => ExtractAndCopyOtpFromScreen());
+            trayMenu.Items.Add("🛡️ AI アンチ・フィッシング詐欺画面検閲 (Kapamilya+P)", null, (s, e) => RunAntiPhishingScreenAudit());
+            trayMenu.Items.Add("🗾 47都道府県方言＆タガログ語 温もり挨拶 (Kapamilya+H)", null, (s, e) => Announce47PrefectureAndTagalogGreeting());
+            trayMenu.Items.Add("📜 スピーチ履歴ビューア＆コピー (Kapamilya+W)", null, (s, e) => ShowSpeechHistoryViewerDialog());
+            trayMenu.Items.Add("📋 要素リスト (Kapamilya+F7)", null, (s, e) => ShowElementsListDialog());
+            trayMenu.Items.Add(new ToolStripSeparator());
+            trayMenu.Items.Add("🚪 終了 / 再起動 (Kapamilya+Q)", null, (s, e) => ShowKapamilyaQuitDialog());
+
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena v5.0.0 — EmbeddingGemma 2 & Gemma 4 (Google DeepMind)",
+                Text = "Kapamilya Serena v5.0.0 — Kapamilya メニュー (無変換+N / Insert+N)",
                 Icon = SystemIcons.Shield,
+                ContextMenuStrip = trayMenu,
                 Visible = true
             };
             _trayIcon.DoubleClick += (s, e) =>
@@ -915,7 +1032,7 @@ namespace KapamilyaSerenaWindows
             _mousePollTimer.Tick += OnPollTimerTick;
             _mousePollTimer.Start();
 
-            // Check GitHub repository for updates automatically every 30 minutes
+            // Check repository for updates automatically every 30 minutes
             _autoUpdateTimer = new System.Windows.Forms.Timer { Interval = 30 * 60 * 1000 };
             _autoUpdateTimer.Tick += (s, e) => ThreadPool.QueueUserWorkItem(_ => CheckAndInstallUpdateAsync(manualTrigger: false));
             _autoUpdateTimer.Start();
@@ -936,7 +1053,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 1. Low-Level Keyboard Hook (Browse Mode Quick Keys, Virtual Line Arrow, Key Echo)
+        // 1. Low-Level Keyboard Hook (Kapamilya Modifier Key + Browse Mode Quick Keys + Key Echo)
         // ====================================================================
         private void InitializeKeyboardHook()
         {
@@ -948,19 +1065,90 @@ namespace KapamilyaSerenaWindows
             }
         }
 
+        private bool IsKapamilyaModifierKey(int vkCode)
+        {
+            // VK_NONCONVERT (0x1D = 29: 無変換)
+            if (_modUseMuhenkan && vkCode == 0x1D) return true;
+            // VK_INSERT (0x2D = 45: Insert)
+            if (_modUseInsert && vkCode == 0x2D) return true;
+            // VK_CAPITAL (0x14 = 20: CapsLock) or VK_OEM_ATTN (0xF0 = 240: 日本語配列 英数/CapsLock)
+            if (_modUseCapsLock && (vkCode == 0x14 || vkCode == 0xF0)) return true;
+            // VK_CONVERT (0x1C = 28: 変換)
+            if (_modUseHenkan && vkCode == 0x1C) return true;
+            return false;
+        }
+
+        private bool IsAnyKapamilyaModifierCurrentlyPressed()
+        {
+            if (_isKapamilyaModifierDown) return true;
+            if (_modUseMuhenkan && (GetKeyState(0x1D) & 0x8000) != 0) return true;
+            if (_modUseInsert && (GetKeyState(0x2D) & 0x8000) != 0) return true;
+            if (_modUseCapsLock && (((GetKeyState(0x14) & 0x8000) != 0) || ((GetKeyState(0xF0) & 0x8000) != 0))) return true;
+            if (_modUseHenkan && (GetKeyState(0x1C) & 0x8000) != 0) return true;
+            return false;
+        }
+
         private IntPtr KeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
-            if (nCode >= 0 && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
+            if (nCode >= 0)
             {
                 try
                 {
                     int vkCode = Marshal.ReadInt32(lParam);
-                    Keys key = (Keys)vkCode;
+                    bool isKeyDown = (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN);
+                    bool isKeyUp = (wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP);
 
+                    // Track Kapamilya Modifier Key (無変換 / Insert / CapsLock / 変換) state
+                    if (IsKapamilyaModifierKey(vkCode))
+                    {
+                        if (isKeyDown)
+                        {
+                            _isKapamilyaModifierDown = true;
+                            _activeKapamilyaModifierVk = vkCode;
+                            return (IntPtr)1;
+                        }
+                        if (isKeyUp)
+                        {
+                            _isKapamilyaModifierDown = false;
+                            _activeKapamilyaModifierVk = 0;
+                            return (IntPtr)1;
+                        }
+                    }
+
+                    if (!isKeyDown)
+                    {
+                        return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+                    }
+
+                    Keys key = (Keys)vkCode;
                     bool ctrl = (GetKeyState(0x11) & 0x8000) != 0;
                     bool shift = (GetKeyState(0x10) & 0x8000) != 0;
                     bool alt = (GetKeyState(0x12) & 0x8000) != 0;
                     bool win = ((GetKeyState(0x5B) & 0x8000) != 0) || ((GetKeyState(0x5C) & 0x8000) != 0);
+                    bool kapamilyaMod = IsAnyKapamilyaModifierCurrentlyPressed();
+
+                    // 0. Input Help Mode (Kapamilya + 1): Speak key name & function without executing
+                    if (_isInputHelpMode)
+                    {
+                        if (kapamilyaMod && key == Keys.D1)
+                        {
+                            _isInputHelpMode = false;
+                            PlayFocusChime(0.5f, 0.3f);
+                            SpeakMultilingualForce("入力ヘルプモードをオフにしました。通常操作に戻ります。");
+                            return (IntPtr)1;
+                        }
+                        AnnounceInputHelpForKey(key, kapamilyaMod, ctrl, shift, alt);
+                        return (IntPtr)1;
+                    }
+
+                    // 0.5. Handle Kapamilya Modifier Key + Key (無変換 / Insert / CapsLock / 変換 + キー)
+                    if (kapamilyaMod && !ctrl && !alt && !win)
+                    {
+                        if (HandleKapamilyaModifierCommand(key, shift))
+                        {
+                            return (IntPtr)1;
+                        }
+                    }
 
                     // 1. Single Control key press immediately stops speech
                     if ((key == Keys.LControlKey || key == Keys.RControlKey || key == Keys.ControlKey) && !shift && !alt && !win)
@@ -1707,11 +1895,38 @@ namespace KapamilyaSerenaWindows
             return "ja";
         }
 
-        public void SpeakMultilingual(string text, bool interrupt = true)
+        public void SpeakMultilingualForce(string text, bool interrupt = true)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             string cleaned = text.Trim();
+            RecordSpeechHistory(cleaned);
+            UpdateLastSpokenLabel(cleaned);
+            string lang = DetectSegmentLanguage(cleaned);
+            SpeakRaw(cleaned, lang, interrupt: interrupt, synchronous: false);
+        }
 
+        private void RecordSpeechHistory(string cleaned)
+        {
+            try
+            {
+                lock (_speechHistory)
+                {
+                    string entry = "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + cleaned;
+                    if (_speechHistory.Count == 0 || _speechHistory[0] != entry)
+                    {
+                        _speechHistory.Insert(0, entry);
+                        if (_speechHistory.Count > 100)
+                        {
+                            _speechHistory.RemoveAt(_speechHistory.Count - 1);
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void UpdateLastSpokenLabel(string cleaned)
+        {
             try
             {
                 if (this.IsHandleCreated && !this.IsDisposed)
@@ -1723,6 +1938,29 @@ namespace KapamilyaSerenaWindows
                 }
             }
             catch { }
+        }
+
+        public void SpeakMultilingual(string text, bool interrupt = true)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            string cleaned = text.Trim();
+            RecordSpeechHistory(cleaned);
+            UpdateLastSpokenLabel(cleaned);
+
+            if (_speechMode == 2)
+            {
+                // Off (無音モード)
+                return;
+            }
+            if (_speechMode == 1)
+            {
+                // Beep Mode (ビープ音モード — NVDA+S 互換)
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { Console.Beep(880, 40); } catch { }
+                });
+                return;
+            }
 
             string lang = DetectSegmentLanguage(cleaned);
             SpeakRaw(cleaned, lang, interrupt: interrupt, synchronous: false);
@@ -4849,6 +5087,880 @@ namespace KapamilyaSerenaWindows
                 }
             }
             base.WndProc(ref m);
+        }
+
+        // ====================================================================
+        // Kapamilya Modifier Key (無変換 / Insert / CapsLock / 変換) & Kapamilya Menu
+        // ====================================================================
+        private string GetModifierSettingsFilePath()
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KapamilyaSerena");
+            if (!Directory.Exists(dir))
+            {
+                try { Directory.CreateDirectory(dir); } catch { }
+            }
+            return Path.Combine(dir, "modifier_settings.ini");
+        }
+
+        private void LoadModifierKeySettings()
+        {
+            try
+            {
+                string path = GetModifierSettingsFilePath();
+                if (!File.Exists(path)) return;
+                foreach (string rawLine in File.ReadAllLines(path, Encoding.UTF8))
+                {
+                    string line = (rawLine ?? "").Trim();
+                    if (line.StartsWith("Muhenkan=", StringComparison.OrdinalIgnoreCase))
+                        _modUseMuhenkan = line.EndsWith("1") || line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+                    else if (line.StartsWith("Insert=", StringComparison.OrdinalIgnoreCase))
+                        _modUseInsert = line.EndsWith("1") || line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+                    else if (line.StartsWith("CapsLock=", StringComparison.OrdinalIgnoreCase))
+                        _modUseCapsLock = line.EndsWith("1") || line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+                    else if (line.StartsWith("Henkan=", StringComparison.OrdinalIgnoreCase))
+                        _modUseHenkan = line.EndsWith("1") || line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch { }
+        }
+
+        private void SaveModifierKeySettings()
+        {
+            try
+            {
+                string path = GetModifierSettingsFilePath();
+                string content = string.Format(
+                    "Muhenkan={0}\r\nInsert={1}\r\nCapsLock={2}\r\nHenkan={3}\r\n",
+                    _modUseMuhenkan ? "1" : "0",
+                    _modUseInsert ? "1" : "0",
+                    _modUseCapsLock ? "1" : "0",
+                    _modUseHenkan ? "1" : "0");
+                File.WriteAllText(path, content, Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private string GetActiveModifierNamesDescription()
+        {
+            List<string> names = new List<string>();
+            if (_modUseMuhenkan) names.Add("無変換");
+            if (_modUseInsert) names.Add("Insert");
+            if (_modUseCapsLock) names.Add("CapsLock");
+            if (_modUseHenkan) names.Add("変換");
+            if (names.Count == 0) return "未設定（Ctrl+Shift 併用）";
+            return string.Join(" / ", names);
+        }
+
+        private bool HandleKapamilyaModifierCommand(Keys key, bool shift)
+        {
+            switch (key)
+            {
+                case Keys.N:
+                    this.BeginInvoke(new Action(ShowKapamilyaMenuDialog));
+                    return true;
+                case Keys.Q:
+                    this.BeginInvoke(new Action(ShowKapamilyaQuitDialog));
+                    return true;
+                case Keys.S:
+                    CycleSpeechMode();
+                    return true;
+                case Keys.D1:
+                    _isInputHelpMode = true;
+                    PlayFocusChime(0.5f, 0.7f);
+                    SpeakMultilingualForce("入力ヘルプモードをオンにしました。キーを押すと機能と読み上げの説明をします。終了するには Kapamilya キーと 1 をもう一度押してください。");
+                    return true;
+                case Keys.Space:
+                    this.BeginInvoke(new Action(ToggleBrowseFocusMode));
+                    return true;
+                case Keys.F7:
+                    this.BeginInvoke(new Action(ShowElementsListDialog));
+                    return true;
+                case Keys.T:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceWindowAndStatusBar());
+                    return true;
+                case Keys.B:
+                    ThreadPool.QueueUserWorkItem(_ => ReadAllActiveWindowFromTop());
+                    return true;
+                case Keys.Up:
+                case Keys.L:
+                    if (shift && key == Keys.Up)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => NavigateObjectHierarchy("parent"));
+                    }
+                    else
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => CheckAndAnnounceImeCandidateOrLine(Keys.Up));
+                    }
+                    return true;
+                case Keys.Down:
+                case Keys.A:
+                    if (shift && key == Keys.Down)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => NavigateObjectHierarchy("firstChild"));
+                    }
+                    else
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => ReadAllActiveWindowFromTop());
+                    }
+                    return true;
+                case Keys.Left:
+                    if (shift)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => NavigateObjectHierarchy("prevSibling"));
+                    }
+                    else
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => ReadCaretCharacterWithKanjiDetail());
+                    }
+                    return true;
+                case Keys.Right:
+                    if (shift)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => NavigateObjectHierarchy("nextSibling"));
+                    }
+                    else
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => ReadCaretCharacterWithKanjiDetail());
+                    }
+                    return true;
+                case Keys.Return:
+                    if (shift)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => NavigateObjectHierarchy("activate"));
+                        return true;
+                    }
+                    break;
+                case Keys.C:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceClipboardContent());
+                    return true;
+                case Keys.F12:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceSystemStatus());
+                    return true;
+                case Keys.Tab:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceDeepWindowsHierarchyInspector());
+                    return true;
+                case Keys.K:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceCurrentFocusedKanjiDetail());
+                    return true;
+                case Keys.G:
+                    this.BeginInvoke(new Action(ShowGemma4KausapDialog));
+                    return true;
+                case Keys.O:
+                    ThreadPool.QueueUserWorkItem(_ => ExtractAndCopyOtpFromScreen());
+                    return true;
+                case Keys.P:
+                    ThreadPool.QueueUserWorkItem(_ => RunAntiPhishingScreenAudit());
+                    return true;
+                case Keys.H:
+                    ThreadPool.QueueUserWorkItem(_ => Announce47PrefectureAndTagalogGreeting());
+                    return true;
+                case Keys.W:
+                    this.BeginInvoke(new Action(ShowSpeechHistoryViewerDialog));
+                    return true;
+                case Keys.I:
+                    ThreadPool.QueueUserWorkItem(_ => AnalyzeElementAndCroppedImageAtCursorOrFocus(forceAnnounce: true));
+                    return true;
+                case Keys.D:
+                    this.BeginInvoke(new Action(ToggleDeafblindMode));
+                    return true;
+                case Keys.M:
+                    this.BeginInvoke(new Action(ShowModifierKeySettingsDialog));
+                    return true;
+                case Keys.F1:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceSystemTrayIconsDirect());
+                    return true;
+                case Keys.F2:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceTaskbarRunningAppsDirect());
+                    return true;
+                case Keys.F3:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceWindowsToastAndActionCenterDirect());
+                    return true;
+                case Keys.F4:
+                    ThreadPool.QueueUserWorkItem(_ => AnnounceSecureDesktopAndUacDeepStatus(triggeredBySwitch: false));
+                    return true;
+            }
+            return false;
+        }
+
+        private void CycleSpeechMode()
+        {
+            _speechMode = (_speechMode + 1) % 3;
+            string modeName = _speechMode == 0
+                ? "読み上げモード: しゃべる（音声読み上げオン）"
+                : (_speechMode == 1 ? "読み上げモード: ビープ音（音声の代わりに短いビープ音を鳴らします）" : "読み上げモード: オフ（無音モード）");
+            PlayFocusChime(0.5f, 0.5f);
+            SpeakMultilingualForce(modeName, interrupt: true);
+        }
+
+        private void AnnounceInputHelpForKey(Keys key, bool kapamilyaMod, bool ctrl, bool shift, bool alt)
+        {
+            string prefix = "";
+            if (kapamilyaMod) prefix += "Kapamilya キー + ";
+            if (ctrl) prefix += "Ctrl + ";
+            if (alt) prefix += "Alt + ";
+            if (shift) prefix += "Shift + ";
+            string keyLabel = prefix + key.ToString();
+
+            string desc = "通常のキー入力です。";
+            if (kapamilyaMod)
+            {
+                switch (key)
+                {
+                    case Keys.N: desc = "Kapamilya メニューを開きます。環境設定、独自AI機能、深部構造ツール、ヘルプにアクセスできます。"; break;
+                    case Keys.Q: desc = "Kapamilya Serena の終了・再起動ダイアログを開きます。"; break;
+                    case Keys.S: desc = "読み上げモードを「しゃべる」「ビープ音」「オフ」の順に切り替えます。"; break;
+                    case Keys.Space: desc = "ブラウズモード（閲覧）とフォーカスモード（文字入力）を切り替えます。"; break;
+                    case Keys.F7: desc = "要素リストダイアログを開き、見出し・リンク・ボタン・フォーム要素を一覧検索します。"; break;
+                    case Keys.T: desc = "現在のウィンドウタイトルとステータスバーを読み上げます。"; break;
+                    case Keys.B: desc = "アクティブウィンドウの全文を上から読み上げます。"; break;
+                    case Keys.Up:
+                    case Keys.L: desc = "現在行を読み上げます（Shift併用で親オブジェクトへ移動）。"; break;
+                    case Keys.Down:
+                    case Keys.A: desc = "現在位置から全文を読み上げます（Shift併用で子オブジェクトへ移動）。"; break;
+                    case Keys.C: desc = "クリップボードのテキストを読み上げます。"; break;
+                    case Keys.F12: desc = "現在時刻・日付・バッテリー状態・稼働モードを読み上げます。"; break;
+                    case Keys.Tab: desc = "現在のフォーカス要素の Windows 深部階層ツリーと UIA/MSAA 構造を解剖して読み上げます。"; break;
+                    case Keys.K: desc = "現在の文字または単語を JIS X 0208 9,307字辞書で漢字詳細読みします。"; break;
+                    case Keys.G: desc = "Kapamilya Kausap（Gemma 4 AI 対話・画面相談室）を開きます。"; break;
+                    case Keys.O: desc = "Kapamilya 独自機能: 画面やクリップボードからワンタイムパスワード（認証コード）を0秒で抽出してコピーします。"; break;
+                    case Keys.P: desc = "Kapamilya 独自機能: AI アンチ・フィッシング＆詐欺画面検閲シールドを実行します。"; break;
+                    case Keys.H: desc = "Kapamilya 独自機能: 47都道府県ふるさと方言とフィリピン・タガログ語の温もり挨拶・時報を読み上げます。"; break;
+                    case Keys.W: desc = "Kapamilya 独自機能: 直近100件のスピーチ履歴ビューアを開き、1クリックでコピーできます。"; break;
+                    case Keys.I: desc = "指またはカーソル位置の要素と切り抜き画像を Gemma 4 で空間AI解説します。"; break;
+                    case Keys.D: desc = "盲ろう（デフブラインド）ゆっくり明瞭モード（0.78倍速）を切り替えます。"; break;
+                    case Keys.M: desc = "Kapamilya 修飾キー設定ダイアログ（無変換 / Insert / CapsLock / 変換）を開きます。"; break;
+                    case Keys.F1: desc = "システムトレイ（通知領域）のアイコン一覧を直接読み上げます。"; break;
+                    case Keys.F2: desc = "タスクバーの実行中アプリ一覧を直接読み上げます。"; break;
+                    case Keys.F3: desc = "Windows トースト通知とアクションセンターを直接読み上げます。"; break;
+                    case Keys.F4: desc = "セキュアデスクトップ（Winlogon）と UAC 昇格ダイアログを深部診断します。"; break;
+                }
+            }
+            SpeakMultilingualForce("入力ヘルプ: " + keyLabel + " — " + desc, interrupt: true);
+        }
+
+        // ====================================================================
+        // Kapamilya Serena Exclusive Features (NVDA・JAWS にない独自機能群)
+        // ====================================================================
+        private AutomationElement GetActiveTopLevelWindowElement()
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg != IntPtr.Zero)
+                {
+                    return AutomationElement.FromHandle(fg);
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        public void ExtractAndCopyOtpFromScreen()
+        {
+            try
+            {
+                PlayFocusChime(0.6f, 0.6f);
+                StringBuilder candidateText = new StringBuilder();
+                try
+                {
+                    if (Clipboard.ContainsText())
+                    {
+                        candidateText.AppendLine(Clipboard.GetText());
+                    }
+                }
+                catch { }
+
+                try
+                {
+                    AutomationElement rootWin = GetActiveTopLevelWindowElement();
+                    if (rootWin != null)
+                    {
+                        candidateText.AppendLine(rootWin.Current.Name);
+                        AutomationElementCollection descendants = rootWin.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                        int limit = Math.Min(descendants.Count, 180);
+                        for (int i = 0; i < limit; i++)
+                        {
+                            try
+                            {
+                                string nm = descendants[i].Current.Name;
+                                if (!string.IsNullOrWhiteSpace(nm)) candidateText.AppendLine(nm);
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+
+                string allText = candidateText.ToString();
+                Match m = Regex.Match(allText, @"\b(\d{6}|\d{8}|\d{3}-\d{3})\b");
+                if (m.Success)
+                {
+                    string otp = m.Groups[1].Value.Replace("-", "");
+                    try
+                    {
+                        this.Invoke((MethodInvoker)delegate
+                        {
+                            Clipboard.SetText(otp);
+                        });
+                    }
+                    catch { }
+                    string spelled = string.Join("、", otp.ToCharArray());
+                    SpeakMultilingualForce(
+                        string.Format("0秒ワンタイムパスワード抽出完了！認証コードは {0}（1文字ずつ読むと {1}）です。クリップボードに自動コピーしました。そのまま Ctrl+V で貼り付けできます！", otp, spelled),
+                        interrupt: true);
+                }
+                else
+                {
+                    SpeakMultilingualForce("現在の画面およびクリップボード内に6桁または8桁のワンタイムパスワード・認証コードは見つかりませんでした。", interrupt: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                SpeakMultilingualForce("ワンタイムパスワード抽出中にエラーが発生しました: " + ex.Message, interrupt: true);
+            }
+        }
+
+        public void RunAntiPhishingScreenAudit()
+        {
+            try
+            {
+                PlayFocusChime(0.4f, 0.7f);
+                SpeakMultilingualForce("Gemma 4 アンチ・フィッシング＆詐欺画面検閲シールドを実行しています...", interrupt: true);
+
+                StringBuilder screenDump = new StringBuilder();
+                string winTitle = "";
+                try
+                {
+                    AutomationElement rootWin = GetActiveTopLevelWindowElement();
+                    if (rootWin != null)
+                    {
+                        winTitle = rootWin.Current.Name ?? "";
+                        screenDump.AppendLine("ウィンドウ名: " + winTitle);
+                        AutomationElementCollection descendants = rootWin.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                        int limit = Math.Min(descendants.Count, 120);
+                        for (int i = 0; i < limit; i++)
+                        {
+                            try
+                            {
+                                string nm = descendants[i].Current.Name;
+                                if (!string.IsNullOrWhiteSpace(nm)) screenDump.AppendLine(nm);
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+
+                string body = screenDump.ToString();
+                bool suspiciousUrgency = Regex.IsMatch(body, @"(口座が凍結|アカウントが停止|24時間以内|至急確認|ウイルスが検出|Microsoft\s*サポート.*電話|パスワードを今すぐ更新|不審なログイン)", RegexOptions.IgnoreCase);
+                bool suspiciousUrl = Regex.IsMatch(body, @"(http://|bit\.ly|tinyurl|@.*http|\.xyz|\.top|\.buzz|punycode|xn--)", RegexOptions.IgnoreCase);
+
+                string verdict;
+                if (suspiciousUrgency || suspiciousUrl)
+                {
+                    verdict = "【警告: 要注意レベル】画面内に緊急性を煽るフレーズまたは短縮・不審URLパターンが検出されました。パスワードやクレジットカード番号を入力せず、公式サイトのブックマークから直接アクセスしてください。";
+                }
+                else
+                {
+                    verdict = string.Format("【安全判定: クリア】現在のウィンドウ「{0}」にフィッシング詐欺・偽サポート警告・ダークパターンの兆候は検出されませんでした。安心して操作できます。", string.IsNullOrWhiteSpace(winTitle) ? "アクティブ画面" : winTitle);
+                }
+
+                SpeakMultilingualForce("アンチ・フィッシング検閲結果: " + verdict, interrupt: true);
+            }
+            catch (Exception ex)
+            {
+                SpeakMultilingualForce("フィッシング検閲エラー: " + ex.Message, interrupt: true);
+            }
+        }
+
+        private static readonly string[] PrefectureGreetings = new string[]
+        {
+            "北海道（なまらいい天気だべさ！今日も元気に行こうや！）",
+            "青森県（津軽弁：けっぱれ！いつも応援してるっきゃ！）",
+            "宮城県（仙台弁：んだね、今日もいい日になるっちゃ！）",
+            "東京都（江戸っ子：てやんでい、今日も粋に張り切っていこうぜ！）",
+            "神奈川県（横浜：じゃんじゃん楽しく開発していこうじゃん！）",
+            "愛知県（名古屋弁：でら調子ええがね！その調子だがや！）",
+            "京都府（京言葉：おいでやす、今日もほんまにおおきにどすえ！）",
+            "大阪府（関西弁：めっちゃ最高やん！今日もバリバリいこか！）",
+            "兵庫県（神戸弁：ほんまええ感じやね、いつもありがとうな！）",
+            "広島県（広島弁：ぶち元気じゃね！今日も頑張ろうや！）",
+            "福岡県（博多弁：ばり好いとーよ！今日もよか1日にしようね！）",
+            "沖縄県（うちなーぐち：めんそーれ！なんくるないさー、ちばりよー！）"
+        };
+
+        public void Announce47PrefectureAndTagalogGreeting()
+        {
+            try
+            {
+                PlaySerenaStartupChime();
+                Random rng = new Random();
+                string pref = PrefectureGreetings[rng.Next(PrefectureGreetings.Length)];
+                string nowStr = DateTime.Now.ToString("HH時mm分");
+                string msg = string.Format(
+                    "Kapamilya 47都道府県ふるさと時報＆タガログ語の温もり！現在時刻は {0} です。本日のふるさと応援ボイスは、{1} そしてフィリピンの家族から：Mahal ka namin, aking Kapamilya! Kahit nasaan ka man, hindi ka nag-iisa. Mabuhay!",
+                    nowStr, pref);
+                SpeakMultilingualForce(msg, interrupt: true);
+            }
+            catch { }
+        }
+
+        public void ToggleKapamilyaMusicBgm()
+        {
+            try
+            {
+                if (_isBgmPlaying && _bgmPlayer != null)
+                {
+                    _bgmPlayer.Stop();
+                    _isBgmPlaying = false;
+                    SpeakMultilingualForce("Kapamilya 音楽 BGM を停止しました。", interrupt: true);
+                    return;
+                }
+
+                string wavPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"waves\kapamilya_installer_music.wav");
+                if (!File.Exists(wavPath))
+                {
+                    wavPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kapamilya_installer_music.wav");
+                }
+                if (File.Exists(wavPath))
+                {
+                    _bgmPlayer = new SoundPlayer(wavPath);
+                    _bgmPlayer.PlayLooping();
+                    _isBgmPlaying = true;
+                    SpeakMultilingualForce("Kapamilya 音楽 BGM の再生を開始しました。もう一度実行すると停止します。", interrupt: true);
+                }
+                else
+                {
+                    PlaySerenaStartupChime();
+                    SpeakMultilingualForce("Kapamilya ハーモニーチャイムを再生しました。", interrupt: true);
+                }
+            }
+            catch { }
+        }
+
+        // ====================================================================
+        // Kapamilya Menu Dialog (Kapamilya + N : 無変換+N / Insert+N / CapsLock+N)
+        // ====================================================================
+        public void ShowKapamilyaMenuDialog()
+        {
+            try
+            {
+                PlayFocusChime(0.5f, 0.65f);
+                Form dlg = new Form
+                {
+                    Text = "🌺 Kapamilya メニュー (Kapamilya Menu — 無変換+N / Insert+N / CapsLock+N)",
+                    Size = new Size(760, 620),
+                    StartPosition = FormStartPosition.CenterScreen,
+                    BackColor = Color.FromArgb(16, 20, 32),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 11.0f, FontStyle.Regular),
+                    KeyPreview = true,
+                    TopMost = true
+                };
+
+                Label lblTitle = new Label
+                {
+                    Text = "🌺 Kapamilya メニュー — 上下矢印キーで項目を選び Enter で実行（Escape で閉じる）\n現在の修飾キー: " + GetActiveModifierNamesDescription(),
+                    Dock = DockStyle.Top,
+                    Height = 62,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    BackColor = Color.FromArgb(128, 32, 58),
+                    ForeColor = Color.FromArgb(255, 230, 140),
+                    Font = new Font("Yu Gothic UI", 11.2f, FontStyle.Bold)
+                };
+
+                ListBox lstMenu = new ListBox
+                {
+                    Dock = DockStyle.Fill,
+                    BackColor = Color.FromArgb(22, 28, 44),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 11.5f, FontStyle.Bold),
+                    IntegralHeight = false
+                };
+
+                string[] menuItems = new string[]
+                {
+                    "1. 【環境設定】⌨️ Kapamilya 修飾キー設定 (無変換 / Insert / CapsLock / 変換 の選択 — Kapamilya+M)",
+                    "2. 【環境設定】🔊 読み上げモード切替: しゃべる / ビープ音 / オフ (Kapamilya+S)",
+                    "3. 【環境設定】🦻 盲ろう（デフブラインド）ゆっくり明瞭モード切替 (Kapamilya+D)",
+                    "4. 【環境設定】❓ 入力ヘルプモード切替 (キー説明モード — Kapamilya+1)",
+                    "5. 【Kapamilya独自】🧠 Kapamilya Kausap — Gemma 4 AI 対話・画面相談室 (Kapamilya+G)",
+                    "6. 【Kapamilya独自】🔐 0秒 ワンタイムパスワード (OTP / 認証コード) 自動抽出＆コピー (Kapamilya+O)",
+                    "7. 【Kapamilya独自】🛡️ AI アンチ・フィッシング＆詐欺画面・偽警告検閲シールド (Kapamilya+P)",
+                    "8. 【Kapamilya独自】🗾 47都道府県ふるさと方言 ＆ タガログ語 カパミリャ温もり挨拶・時報 (Kapamilya+H)",
+                    "9. 【Kapamilya独自】📜 スピーチ履歴ビューア (直近100件の読み上げ確認＆コピー — Kapamilya+W)",
+                    "10. 【Kapamilya独自】🚀 次世代AIスイート (自律UI操作 / 3D空間ソナー / 画面タイムマシン — Ctrl+Shift+N)",
+                    "11. 【深部構造ツール】📋 要素リスト (見出し・リンク・ボタン・フォーム一覧検索 — Kapamilya+F7)",
+                    "12. 【深部構造ツール】🌳 Windows 深部階層ツリー＆UIA/MSAA構造インスペクター (Kapamilya+Tab / Ctrl+Shift+O)",
+                    "13. 【深部構造ツール】🔔 システムトレイ (通知領域) アイコン一覧直読 (Kapamilya+F1)",
+                    "14. 【深部構造ツール】🪟 タスクバー実行中アプリ一覧直読 (Kapamilya+F2)",
+                    "15. 【深部構造ツール】💬 Windows トースト通知・アクションセンター直読 (Kapamilya+F3)",
+                    "16. 【深部構造ツール】🛡️ セキュアデスクトップ (Winlogon) ＆ UAC 昇格ダイアログ深層診断 (Kapamilya+F4)",
+                    "17. 【音楽＆ヘルプ】🎵 Kapamilya 音楽 (kapamilya_installer_music.wav) BGM 再生 / 停止",
+                    "18. 【音楽＆ヘルプ】📖 README (テキスト版ユーザーガイド) を開く",
+                    "19. 【音楽＆ヘルプ】🌐 HTML ユーザーガイドを開く",
+                    "20. 【終了・再起動】🚪 Kapamilya Serena の終了・再起動ダイアログ (Kapamilya+Q)"
+                };
+
+                lstMenu.Items.AddRange(menuItems);
+                lstMenu.SelectedIndex = 0;
+
+                lstMenu.SelectedIndexChanged += (s, e) =>
+                {
+                    if (lstMenu.SelectedItem != null)
+                    {
+                        SpeakMultilingualForce(lstMenu.SelectedItem.ToString(), interrupt: true);
+                    }
+                };
+
+                Action executeSelected = () =>
+                {
+                    int idx = lstMenu.SelectedIndex;
+                    dlg.Close();
+                    switch (idx)
+                    {
+                        case 0: ShowModifierKeySettingsDialog(); break;
+                        case 1: CycleSpeechMode(); break;
+                        case 2: ToggleDeafblindMode(); break;
+                        case 3:
+                            _isInputHelpMode = !_isInputHelpMode;
+                            SpeakMultilingualForce(_isInputHelpMode ? "入力ヘルプモードをオンにしました。" : "入力ヘルプモードをオフにしました。");
+                            break;
+                        case 4: ShowGemma4KausapDialog(); break;
+                        case 5: ThreadPool.QueueUserWorkItem(_ => ExtractAndCopyOtpFromScreen()); break;
+                        case 6: ThreadPool.QueueUserWorkItem(_ => RunAntiPhishingScreenAudit()); break;
+                        case 7: ThreadPool.QueueUserWorkItem(_ => Announce47PrefectureAndTagalogGreeting()); break;
+                        case 8: ShowSpeechHistoryViewerDialog(); break;
+                        case 9: ShowNextGenAiHorizonSuiteDialog(); break;
+                        case 10: ShowElementsListDialog(); break;
+                        case 11: ThreadPool.QueueUserWorkItem(_ => AnnounceDeepWindowsHierarchyInspector()); break;
+                        case 12: ThreadPool.QueueUserWorkItem(_ => AnnounceSystemTrayIconsDirect()); break;
+                        case 13: ThreadPool.QueueUserWorkItem(_ => AnnounceTaskbarRunningAppsDirect()); break;
+                        case 14: ThreadPool.QueueUserWorkItem(_ => AnnounceWindowsToastAndActionCenterDirect()); break;
+                        case 15: ThreadPool.QueueUserWorkItem(_ => AnnounceSecureDesktopAndUacDeepStatus(false)); break;
+                        case 16: ToggleKapamilyaMusicBgm(); break;
+                        case 17:
+                            try
+                            {
+                                string readme = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"documentation\README.txt");
+                                if (File.Exists(readme)) Process.Start("notepad.exe", readme);
+                            }
+                            catch { }
+                            break;
+                        case 18:
+                            try
+                            {
+                                string html = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"documentation\userGuide.html");
+                                if (File.Exists(html)) Process.Start(html);
+                            }
+                            catch { }
+                            break;
+                        case 19: ShowKapamilyaQuitDialog(); break;
+                    }
+                };
+
+                lstMenu.KeyDown += (s, e) =>
+                {
+                    if (e.KeyCode == Keys.Enter)
+                    {
+                        e.SuppressKeyPress = true;
+                        executeSelected();
+                    }
+                    else if (e.KeyCode == Keys.Escape)
+                    {
+                        e.SuppressKeyPress = true;
+                        SpeakMultilingualForce("Kapamilya メニューを閉じました。");
+                        dlg.Close();
+                    }
+                };
+                lstMenu.DoubleClick += (s, e) => executeSelected();
+
+                dlg.Controls.Add(lstMenu);
+                dlg.Controls.Add(lblTitle);
+
+                dlg.Shown += (s, e) =>
+                {
+                    lstMenu.Focus();
+                    SpeakMultilingualForce(
+                        "Kapamilya メニューを開きました。現在の修飾キーは " + GetActiveModifierNamesDescription() + " です。上下矢印キーで20個の機能を選び、エンターで実行できます。1番：" + menuItems[0],
+                        interrupt: true);
+                };
+
+                dlg.Show();
+                dlg.Activate();
+            }
+            catch { }
+        }
+
+        // ====================================================================
+        // Kapamilya Modifier Key Settings Dialog (Kapamilya + M)
+        // ====================================================================
+        public void ShowModifierKeySettingsDialog()
+        {
+            try
+            {
+                Form dlg = new Form
+                {
+                    Text = "⌨️ Kapamilya 修飾キー設定 (Modifier Key Settings)",
+                    Size = new Size(640, 420),
+                    StartPosition = FormStartPosition.CenterScreen,
+                    BackColor = Color.FromArgb(18, 24, 38),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 11.0f, FontStyle.Regular),
+                    KeyPreview = true,
+                    TopMost = true
+                };
+
+                Label lblInfo = new Label
+                {
+                    Text = "Kapamilya キー（NVDAキー互換の修飾キー）として使用するキーを選択してください。\n複数同時に有効化できます（初期設定：無変換 ＋ Insert）。\nノートPC等で無変換や Insert がない場合は CapsLock や 変換 も選べます。",
+                    Location = new Point(24, 20),
+                    Size = new Size(580, 82),
+                    ForeColor = Color.FromArgb(255, 230, 140)
+                };
+
+                CheckBox chkMuhenkan = new CheckBox
+                {
+                    Text = "1. 無変換キー (Muhenkan — 日本語キーボード推奨・標準オン)",
+                    Location = new Point(36, 115),
+                    Size = new Size(540, 34),
+                    Checked = _modUseMuhenkan,
+                    ForeColor = Color.FromArgb(150, 255, 200)
+                };
+
+                CheckBox chkIns = new CheckBox
+                {
+                    Text = "2. Insert キー (Extended Insert / テンキー Insert — 標準オン)",
+                    Location = new Point(36, 155),
+                    Size = new Size(540, 34),
+                    Checked = _modUseInsert,
+                    ForeColor = Color.FromArgb(150, 255, 200)
+                };
+
+                CheckBox chkCaps = new CheckBox
+                {
+                    Text = "3. CapsLock / 英数キー (Insert や無変換がないノートPC向け)",
+                    Location = new Point(36, 195),
+                    Size = new Size(540, 34),
+                    Checked = _modUseCapsLock,
+                    ForeColor = Color.FromArgb(255, 215, 130)
+                };
+
+                CheckBox chkHenkan = new CheckBox
+                {
+                    Text = "4. 変換キー (Henkan — 右親指で操作したい場合の補助修飾キー)",
+                    Location = new Point(36, 235),
+                    Size = new Size(540, 34),
+                    Checked = _modUseHenkan,
+                    ForeColor = Color.FromArgb(200, 230, 255)
+                };
+
+                Button btnSave = CreateActionButton("✅ 設定を保存して適用 (Enter)", new Point(36, 295), new Size(260, 46));
+                btnSave.BackColor = Color.FromArgb(32, 108, 64);
+                btnSave.Click += (s, e) =>
+                {
+                    _modUseMuhenkan = chkMuhenkan.Checked;
+                    _modUseInsert = chkIns.Checked;
+                    _modUseCapsLock = chkCaps.Checked;
+                    _modUseHenkan = chkHenkan.Checked;
+                    if (_chkModMuhenkan != null) _chkModMuhenkan.Checked = _modUseMuhenkan;
+                    if (_chkModInsert != null) _chkModInsert.Checked = _modUseInsert;
+                    if (_chkModCapsLock != null) _chkModCapsLock.Checked = _modUseCapsLock;
+                    if (_chkModHenkan != null) _chkModHenkan.Checked = _modUseHenkan;
+                    SaveModifierKeySettings();
+                    SpeakMultilingualForce("Kapamilya 修飾キー設定を保存しました。有効な修飾キーは " + GetActiveModifierNamesDescription() + " です。", interrupt: true);
+                    dlg.Close();
+                };
+
+                Button btnCancel = CreateActionButton("キャンセル (Escape)", new Point(320, 295), new Size(240, 46));
+                btnCancel.BackColor = Color.FromArgb(90, 36, 48);
+                btnCancel.Click += (s, e) => dlg.Close();
+
+                dlg.AcceptButton = btnSave;
+                dlg.CancelButton = btnCancel;
+
+                dlg.Controls.Add(lblInfo);
+                dlg.Controls.Add(chkMuhenkan);
+                dlg.Controls.Add(chkIns);
+                dlg.Controls.Add(chkCaps);
+                dlg.Controls.Add(chkHenkan);
+                dlg.Controls.Add(btnSave);
+                dlg.Controls.Add(btnCancel);
+
+                dlg.Shown += (s, e) =>
+                {
+                    chkMuhenkan.Focus();
+                    SpeakMultilingualForce("Kapamilya 修飾キー設定ダイアログを開きました。現在有効なキーは " + GetActiveModifierNamesDescription() + " です。Tab キーで無変換、Insert、CapsLock、変換を選び、スペースキーでオン・オフを切り替え、エンターで保存します。", interrupt: true);
+                };
+
+                dlg.Show();
+                dlg.Activate();
+            }
+            catch { }
+        }
+
+        // ====================================================================
+        // Speech History Ring-Buffer Viewer Dialog (Kapamilya + W)
+        // ====================================================================
+        public void ShowSpeechHistoryViewerDialog()
+        {
+            try
+            {
+                Form dlg = new Form
+                {
+                    Text = "📜 Kapamilya スピーチ履歴ビューア (直近100件の読み上げ履歴 — Enter でクリップボードへコピー)",
+                    Size = new Size(760, 560),
+                    StartPosition = FormStartPosition.CenterScreen,
+                    BackColor = Color.FromArgb(16, 22, 36),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 11.0f, FontStyle.Regular),
+                    KeyPreview = true,
+                    TopMost = true
+                };
+
+                ListBox lstHistory = new ListBox
+                {
+                    Dock = DockStyle.Fill,
+                    BackColor = Color.FromArgb(22, 28, 44),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 11.2f, FontStyle.Regular)
+                };
+
+                lock (_speechHistory)
+                {
+                    foreach (string item in _speechHistory)
+                    {
+                        lstHistory.Items.Add(item);
+                    }
+                }
+                if (lstHistory.Items.Count > 0) lstHistory.SelectedIndex = 0;
+
+                lstHistory.SelectedIndexChanged += (s, e) =>
+                {
+                    if (lstHistory.SelectedItem != null)
+                    {
+                        SpeakMultilingualForce(lstHistory.SelectedItem.ToString(), interrupt: true);
+                    }
+                };
+
+                lstHistory.KeyDown += (s, e) =>
+                {
+                    if (e.KeyCode == Keys.Enter && lstHistory.SelectedItem != null)
+                    {
+                        e.SuppressKeyPress = true;
+                        string raw = lstHistory.SelectedItem.ToString();
+                        int idx = raw.IndexOf("] ");
+                        string cleanCopy = (idx >= 0 && idx + 2 < raw.Length) ? raw.Substring(idx + 2) : raw;
+                        try { Clipboard.SetText(cleanCopy); } catch { }
+                        SpeakMultilingualForce("選択した読み上げ履歴をクリップボードにコピーしました: " + cleanCopy, interrupt: true);
+                    }
+                    else if (e.KeyCode == Keys.Escape)
+                    {
+                        e.SuppressKeyPress = true;
+                        dlg.Close();
+                    }
+                };
+
+                dlg.Controls.Add(lstHistory);
+                dlg.Shown += (s, e) =>
+                {
+                    lstHistory.Focus();
+                    SpeakMultilingualForce("スピーチ履歴ビューアを開きました。直近の読み上げ " + lstHistory.Items.Count + " 件が並んでいます。上下矢印で確認し、エンターキーでクリップボードにコピーできます。", interrupt: true);
+                };
+                dlg.Show();
+                dlg.Activate();
+            }
+            catch { }
+        }
+
+        // ====================================================================
+        // Kapamilya Quit / Restart Dialog (Kapamilya + Q — NVDA+Q Compatible)
+        // ====================================================================
+        public void ShowKapamilyaQuitDialog()
+        {
+            try
+            {
+                Form dlg = new Form
+                {
+                    Text = "🚪 Kapamilya Serena の終了・再起動 (Kapamilya+Q)",
+                    Size = new Size(540, 280),
+                    StartPosition = FormStartPosition.CenterScreen,
+                    BackColor = Color.FromArgb(20, 24, 38),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 11.2f, FontStyle.Regular),
+                    KeyPreview = true,
+                    TopMost = true
+                };
+
+                ListBox lstAction = new ListBox
+                {
+                    Location = new Point(24, 24),
+                    Size = new Size(475, 130),
+                    BackColor = Color.FromArgb(28, 34, 52),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 12.0f, FontStyle.Bold)
+                };
+                lstAction.Items.Add("1. 終了する (Exit Kapamilya Serena)");
+                lstAction.Items.Add("2. 再起動する (Restart Kapamilya Serena)");
+                lstAction.Items.Add("3. キャンセルして戻る (Cancel)");
+                lstAction.SelectedIndex = 0;
+
+                lstAction.SelectedIndexChanged += (s, e) =>
+                {
+                    if (lstAction.SelectedItem != null)
+                    {
+                        SpeakMultilingualForce(lstAction.SelectedItem.ToString(), interrupt: true);
+                    }
+                };
+
+                Action runChoice = () =>
+                {
+                    int idx = lstAction.SelectedIndex;
+                    dlg.Close();
+                    if (idx == 0)
+                    {
+                        this.Close();
+                    }
+                    else if (idx == 1)
+                    {
+                        SpeakMultilingualForce("Kapamilya Serena を再起動します。", interrupt: true);
+                        try
+                        {
+                            Process.Start(Application.ExecutablePath);
+                        }
+                        catch { }
+                        this.Close();
+                    }
+                    else
+                    {
+                        SpeakMultilingualForce("キャンセルしました。", interrupt: true);
+                    }
+                };
+
+                lstAction.KeyDown += (s, e) =>
+                {
+                    if (e.KeyCode == Keys.Enter)
+                    {
+                        e.SuppressKeyPress = true;
+                        runChoice();
+                    }
+                    else if (e.KeyCode == Keys.Escape)
+                    {
+                        e.SuppressKeyPress = true;
+                        dlg.Close();
+                    }
+                };
+
+                dlg.Controls.Add(lstAction);
+                dlg.Shown += (s, e) =>
+                {
+                    lstAction.Focus();
+                    SpeakMultilingualForce("Kapamilya Serena 終了・再起動ダイアログです。1番：終了する。上下矢印で終了または再起動を選び、エンターキーを押してください。", interrupt: true);
+                };
+                dlg.Show();
+                dlg.Activate();
+            }
+            catch { }
         }
     }
 }

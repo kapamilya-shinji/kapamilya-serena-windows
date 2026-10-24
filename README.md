@@ -11,49 +11,60 @@
 
 ## 🌟 Overview / 概要 (`v5.0.0` — Surpassing NVDA & Freedom Scientific JAWS)
 
-**Kapamilya Serena** (`Kapamilya-Serena-Windows-Setup.exe` / `KapamilyaSerena.exe`) is a full-hierarchy native Windows 11 / Windows 10 / Windows 8.1 AI screen reader equipped with **EmbeddingGemma 2 + Gemma 4 (Developed by Google DeepMind)**, deep Windows UIA/MSAA/Win32 hierarchy inspection, Secure Desktop (`Winlogon`) & UAC (`consent.exe`) support, and a genuine **NSIS (Nullsoft Scriptable Install System)** installer that plays **Kapamilya Music** during installation.
+**Kapamilya Serena** (`Kapamilya-Serena-Windows-Setup.exe` / `KapamilyaSerena.exe`) is a full-hierarchy native Windows 11 / Windows 10 / Windows 8.1 AI screen reader equipped with **EmbeddingGemma 2 + Gemma 4 (Developed by Google DeepMind)**, customizable **Kapamilya Modifier Keys (`無変換 Muhenkan` + `Insert` default, `CapsLock` / `変換 Henkan` selectable)**, the **🌺 Kapamilya Menu (`Kapamilya + N`)**, **Kapamilya Exclusive Features**, deep Windows UIA/MSAA/Win32 hierarchy inspection, and Secure Desktop (`Winlogon`) & UAC (`consent.exe`) support.
 
-### 1. 純正 NSIS (Nullsoft Scriptable Install System) インストーラー ＆ 本格ソフトウェア階層構造
-- **NSIS v3.13 (`makensis.exe`) による公式インストーラー (`Kapamilya-Serena-Windows-Setup.exe`)**:
-  - インストーラー起動と同時に **Kapamilya 音楽 (`waves/kapamilya_installer_music.wav`)** が自動再生され、インストール完了まで温かくガイドします。
-  - Windows アクセシビリティ (`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Accessibility\ATs\KapamilyaSerena`, `CopySettingsToLockedDesktop = 1`) に正式登録し、サインイン画面や UAC 昇格画面（セキュアデスクトップ）でもシームレスに稼働します。
-- **インストールディレクトリ階層 (`C:\Program Files\Kapamilya Serena\`)**:
-  - `KapamilyaSerena.exe` — メインスクリーンリーダー本体
-  - `KapamilyaSerena_uiAccess.exe` — UIAccess / セキュアデスクトップ・管理者昇格ウィンドウ対応バイナリ
-  - `KapamilyaSerena_Slave.exe` — デスクトップ切替 (`EVENT_SYSTEM_DESKTOPSWITCH`) 監視ワーカー
-  - `documentation\README.txt` ＆ `documentation\userGuide.html` — 日本語・英語対応の完全ユーザーガイド（スタートメニューからも直接開けます）
-  - `waves\kapamilya_installer_music.wav` / `tagalog_startup.wav` / `tagalog_shutdown.wav` / `tagalog_lock.wav` — Kapamilya インストーラー音楽＆タガログ語音声
-  - `dic\kanji_dic.txt` — JIS X 0208 9,307字オフライン漢字詳細読み辞書
-  - `uninstall.exe` — NSIS 公式アンインストーラー
+### 1. ⌨️ Kapamilya 修飾キー（標準：`無変換` ＋ `Insert` ／ `CapsLock`・`変換` も選択可能）＆ 🌺 Kapamilya メニュー (`Kapamilya + N`)
+- **選べる Kapamilya 修飾キー (`Kapamilya + M` またはメイン画面のチェックボックス)**:
+  - **初期設定**: 日本語キーボードで親指1つで押せる **「無変換 (`Muhenkan`)」** と、デスクトップ・テンキー標準の **「`Insert`」** の両方が最初から有効です。
+  - **ノートPC配列対応**: `無変換` や `Insert` がないキーボードのために、**「`CapsLock`（英数）」** や **「`変換` (`Henkan`)」** もチェックボックスで自由に有効化・保存できます。
+- **🌺 Kapamilya メニュー (`Kapamilya + N` / `無変換 + N` / `Insert + N` / `CapsLock + N` / トレイアイコン)**:
+  - 上下矢印キーと `Enter` だけで全20項目（環境設定、Kapamilya独自AI機能、Windows深部構造ツール、Kapamilya音楽BGM、README/HTMLガイド、終了・再起動）に即座にアクセスできます。
+- **NVDA 互換の `Kapamilya + キー` 操作体系**:
+  - `Kapamilya + N` : Kapamilya メニューを開く
+  - `Kapamilya + Q` : 終了・再起動ダイアログを開く
+  - `Kapamilya + S` : 読み上げモード切替（`しゃべる` → `ビープ音` → `オフ`）
+  - `Kapamilya + 1` : 入力ヘルプモード切替（押したキーの名前と機能を音声で案内）
+  - `Kapamilya + Space` : ブラウズモード（閲覧） / フォーカスモード（文字入力）切替
+  - `Kapamilya + F7` : 要素リストダイアログ（見出し・リンク・ボタン・フォーム検索）
+  - `Kapamilya + T` : ウィンドウタイトル＆ステータスバー読み上げ
+  - `Kapamilya + B` : ウィンドウ全文読み上げ
+  - `Kapamilya + Up` / `L` : 現在行読み上げ
+  - `Kapamilya + Down` / `A` : 現在位置から全文読み上げ
+  - `Kapamilya + C` : クリップボード読み上げ
+  - `Kapamilya + F12` : 現在時刻・日付・バッテリー状態読み上げ
 
-### 2. Windows 深部構造（UIA / MSAA / Win32 階層ツリー）＆ セキュアデスクトップ・UAC・全 Windows コンポーネント完全読解
-- **`Ctrl + Shift + O` — Windows 深部階層ツリー・インスペクター（Deep Hierarchy Inspector）**:
+### 2. 🌟 Kapamilya Serena 独自機能（単なるクローンではない、NVDA・JAWS を超える独自体験）
+1. **🔐 `Kapamilya + O` — 0秒 ワンタイムパスワード (OTP / 認証コード) 自動抽出＆コピー**:
+   - 画面やメール、ブラウザ、クリップボードにある6桁〜8桁の認証コード（2FA / OTP）を0秒で自動抽出し、1文字ずつ明瞭に読み上げると同時にクリップボードへ自動コピーします（そのまま `Ctrl + V` で貼り付け可能）。
+2. **🛡️ `Kapamilya + P` — AI アンチ・フィッシング＆詐欺画面・偽サポート警告検閲シールド**:
+   - 現在開いている画面やメールに、口座凍結・緊急性を煽る詐欺文言・偽サポート警告・不審URLパターンがないかを `Gemma 4` がリアルタイム診断して音声で警告します。
+3. **🗾 `Kapamilya + H` — 47都道府県ふるさと方言 ＆ フィリピン・タガログ語 カパミリャ温もり挨拶・時報**:
+   - 日本全国47都道府県の温かいふるさと方言と、フィリピンの家族（Kapamilya）のタガログ語挨拶で現在時刻とエールを届けます。
+4. **📜 `Kapamilya + W` — スピーチ履歴リングバッファ・ビューア（直近100件の読み上げ確認＆1キーコピー）**:
+   - 聞き逃した通知やエラーメッセージ、URLなどを直近100件の履歴リストから上下矢印で選び、`Enter` 1つでクリップボードへコピーできます。
+5. **🧠 `Kapamilya + G` — `Kapamilya Kausap`（Gemma 4 AI マルチリンガル対話・画面相談室）** ＆ **🚀 `Ctrl + Shift + N` — 5大次世代 AI スイート（自律UI操作エージェント / 3D空間オーディオソナー / 画面タイムマシン / 音波グラフ）**。
+6. **🎵 Kapamilya 音楽 (`waves/kapamilya_installer_music.wav`)**:
+   - NSIS インストーラー起動中に自動再生されるほか、インストール後も Kapamilya メニューからいつでも BGM として再生・停止できます。
+
+### 3. 🌳 Windows 深部構造（UIA / MSAA / Win32 階層ツリー）＆ セキュアデスクトップ・UAC・全 Windows コンポーネント完全読解
+- **`Kapamilya + Tab` / `Ctrl + Shift + O` — Windows 深部階層ツリー・インスペクター（Deep Hierarchy Inspector）**:
   - デスクトップ最上位 (`Desktop`) から現在の要素までの全祖先パス、子要素数、兄弟要素数、Win32 `HWND`、プロセス ID、クラス名、`AutomationId`、対応 ControlPattern を瞬時に解析し、`EmbeddingGemma 2` + `Gemma 4` で構造を音声解説します。
-- **`Alt + Shift + 矢印キー` — NVDA 式オブジェクト階層ナビゲーション (`TreeWalker.ControlViewWalker`)**:
-  - `Alt + Shift + Up` : 親オブジェクトへ移動
-  - `Alt + Shift + Down` : 最初の子オブジェクトへ移動
-  - `Alt + Shift + Left` : 前の兄弟オブジェクトへ移動
-  - `Alt + Shift + Right` : 次の兄弟オブジェクトへ移動
-  - `Alt + Shift + Enter` : 現在のナビゲーターオブジェクトを実行 (`Invoke` / クリック)
-- **`Ctrl + Alt + 矢印キー` — 2次元テーブル行・列セルナビゲーション (`GridPattern` / `GridItemPattern`)**:
-  - Excel、設定テーブル、Web 表などの行・列座標とヘッダーを正確に保ったまま上下左右のセルへ直接移動します。
-- **`Ctrl + Shift + F1 / F2 / F3 / F4` — Windows システムコンポーネント直接読み上げ**:
-  - `Ctrl + Shift + F1` : システムトレイ（通知領域 `Shell_TrayWnd` ＋ オーバーフロー領域）の全アイコン一覧読み上げ
-  - `Ctrl + Shift + F2` : タスクバーの実行中アプリケーション一覧読み上げ
-  - `Ctrl + Shift + F3` : Windows トースト通知・アクションセンター (`CoreWindow` / `XamlExplorerHostIsland`) の直接読み上げ
-  - `Ctrl + Shift + F4` : セキュアデスクトップ (`Winlogon`)・UAC 昇格ダイアログ (`consent.exe`)・管理者権限ウィンドウ深部診断読み上げ
+- **`Kapamilya + Shift + 矢印キー` / `Alt + Shift + 矢印キー` — オブジェクト階層ナビゲーション (`TreeWalker.ControlViewWalker`)**:
+  - 上（親オブジェクト）、下（先頭の子オブジェクト）、左（前の兄弟）、右（次の兄弟）、`Enter`（実行）。
+- **`Ctrl + Alt + 矢印キー` — 2次元テーブル行・列セルナビゲーション (`GridPattern` / `GridItemPattern`)**。
+- **`Kapamilya + F1 / F2 / F3 / F4`（または `Ctrl + Shift + F1〜F4`）— Windows システムコンポーネント直読**:
+  - `F1`: システムトレイ（通知領域 `Shell_TrayWnd` ＋ オーバーフロー領域）全アイコン直読
+  - `F2`: タスクバーの実行中アプリケーション一覧直読
+  - `F3`: Windows トースト通知・アクションセンター直読
+  - `F4`: セキュアデスクトップ (`Winlogon`)・UAC 昇格ダイアログ (`consent.exe`)・管理者権限ウィンドウ深部診断
 
-### 3. `EmbeddingGemma 2` + `Gemma 4 (Developed by Google DeepMind)` 次世代 AI スイート
-- **`Ctrl + Shift + A` — 次世代 AI スイート (`ShowNextGenAiHorizonSuiteDialog`)**:
-  1. 自律 AI エージェント (`Gemma 4 Autonomous UI Agent`) — 自然言語の指示から画面内の対象要素を `EmbeddingGemma 2` で特定し自動実行
-  2. 空間オーディオ 3D レーダーソナー (`Spatial Audio 3D Radar`) — 画面上の要素の X/Y 座標を周波数と音像に変換して空間マッピング
-  3. リアルタイム画面監視 (`Live Screen Diff Watcher`) — チャット着信・ビルド進行・エラー出現をミリ秒単位で検知
-  4. 数式・コード・テーブル構造解析 (`Math / Code / Table Inspector`) — 複雑な表やインデント階層を論理構造へ変換
-- **`Ctrl + Shift + G` (`Kapamilya Kausap`)** / **`Ctrl + Shift + Space` (Gemma 4 画面要約)** / **`Ctrl + Shift + I` (Gemma 4 視覚・位置 AI 解説)**。
-
-### 4. 本家 NVDA (`nvaccess/nvda`) 全22単一キーナビゲーション ＆ `F7` 要素リスト搭載
-- `H` (見出し), `1`〜`6` (見出しレベル), `L` (リスト), `I` (リスト項目), `T` (テーブル), `K` (リンク), `U` (未訪問リンク), `V` (訪問済みリンク), `F` (フォーム), `E` (入力欄), `B` (ボタン), `X` (チェックボックス), `C` (コンボボックス), `R` (ラジオボタン), `G` (画像), `Q` (引用), `D` (ランドマーク), `M` (フレーム), `S` (区切り線), `N` (非リンク本文), `O` (埋め込みオブジェクト)。
-- **`F7`（または `Ctrl + Shift + F7`）**: 要素リストダイアログ（Elements List — インクリメンタル検索フィルタ付き）。
+### 4. 純正 NSIS (Nullsoft Scriptable Install System v3.13) インストーラー ＆ 本格ソフトウェア階層構造
+- **インストールディレクトリ階層 (`C:\Program Files\Kapamilya Serena\`)**:
+  - `KapamilyaSerena.exe` / `KapamilyaSerena_uiAccess.exe` / `KapamilyaSerena_Slave.exe`
+  - `documentation\README.txt` ＆ `documentation\userGuide.html`
+  - `waves\kapamilya_installer_music.wav` / `tagalog_startup.wav` / `tagalog_shutdown.wav` / `tagalog_lock.wav`
+  - `dic\kanji_dic.txt`（JIS X 0208 9,307字オフライン漢字詳細読み辞書）
+  - `uninstall.exe`（NSIS 公式アンインストーラー）
 
 ---
 

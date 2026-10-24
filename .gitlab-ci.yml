@@ -50,6 +50,9 @@ test_verification:
     - grep -q "EmbeddingGemma 2" src/KapamilyaSerenaWindows.cs
     - grep -q "AnnounceDeepWindowsHierarchyInspector" src/KapamilyaSerenaWindows.cs
     - grep -q "AnnounceSecureDesktopAndUacDeepStatus" src/KapamilyaSerenaWindows.cs
+    - grep -q "ShowKapamilyaMenuDialog" src/KapamilyaSerenaWindows.cs
+    - grep -q "ShowModifierKeySettingsDialog" src/KapamilyaSerenaWindows.cs
+    - grep -q "ExtractAndCopyOtpFromScreen" src/KapamilyaSerenaWindows.cs
     - grep -q "ShowNextGenAiHorizonSuiteDialog" src/KapamilyaSerenaWindows.cs
     - grep -q "QueryGemma4DeepMind" src/KapamilyaSerenaWindows.cs
     - grep -q "ShowElementsListDialog" src/KapamilyaSerenaWindows.cs
