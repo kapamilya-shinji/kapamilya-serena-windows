@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // Kapamilya Serena (v4.0.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
@@ -502,6 +502,9 @@ namespace KapamilyaSerenaWindows
 
         public const string TAGALOG_LOCK_GREETING =
             "Naka-lock na ang screen, aking Kapamilya. Magpahinga ka muna, bantay lang ako rito!";
+
+        public const string TAGALOG_UNLOCK_GREETING =
+            "Na-unlock na ang screen, aking Kapamilya! Maligayang pagbabalik, nandito lang ako para sa iyo!";
 
         private IntPtr _focusHook = IntPtr.Zero;
         private IntPtr _systemHook = IntPtr.Zero;
@@ -2218,7 +2221,7 @@ namespace KapamilyaSerenaWindows
         // 3. Automatic Language Detector (Tagalog / Japanese / English / Chinese)
         // ====================================================================
         private static readonly Regex TagalogWordRegex = new Regex(
-            @"\b(maligayang|pagdating|tahanan|kapamilya|mabuhay|salamat|hanggang|mahal|ingat|palagi|naka-lock|magpahinga|bantay|kumusta|magandang|umaga|gabi|hapon|araw|pilipinas|bayanihan|aking|ikaw|siya|kami|tayo|para\s+sa\s+iyo|nandito|kahit|nasaan|maraming|po|opo)\b",
+            @"\b(maligayang|pagdating|pagbabalik|tahanan|kapamilya|mabuhay|salamat|hanggang|mahal|ingat|palagi|naka-lock|na-unlock|magpahinga|bantay|kumusta|magandang|umaga|gabi|hapon|araw|pilipinas|bayanihan|aking|ikaw|siya|kami|tayo|para\s+sa\s+iyo|nandito|kahit|nasaan|maraming|po|opo)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static bool IsTagalogText(string text)
@@ -2670,7 +2673,7 @@ namespace KapamilyaSerenaWindows
                     ThreadPool.QueueUserWorkItem(_ =>
                     {
                         PlaySerenaStartupChime();
-                        SpeakMultilingual("ロックを解除しました。おかえりなさい、Kapamilya！", interrupt: true);
+                        SpeakTagalogGreeting(TAGALOG_UNLOCK_GREETING, synchronous: false);
                     });
                 }
             };
