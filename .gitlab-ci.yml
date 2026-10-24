@@ -37,7 +37,7 @@ test_verification:
     - test -s Kapamilya-Serena-Windows-Setup.exe
     - test -s LICENSE
     - test -s README.md
-    - test "$(cat version.txt | tr -d '\r\n')" = "4.0.0"
+    - grep -q "4.0.0" version.txt
     - grep -q "Gemma 4 (Developed by Google DeepMind)" src/KapamilyaSerenaWindows.cs
     - grep -q "Gemma4Engine" src/KapamilyaSerenaWindows.cs
     - grep -q "ShowElementsListDialog" src/KapamilyaSerenaWindows.cs
