@@ -1,5 +1,5 @@
 // ============================================================================
-// Kapamilya Serena (v4.0.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
+// Kapamilya Serena (v5.0.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 // Sacred Covenant: Under the Banner of the Commission on Human Rights (CHR)
@@ -138,7 +138,7 @@ namespace KapamilyaSerenaWindows
                             ProcessStartInfo psi = new ProcessStartInfo(exe, "-q");
                             psi.UseShellExecute = true;
                             psi.WorkingDirectory = Path.GetDirectoryName(exe);
-                            Process.Start(psi);
+                            using (Process p = Process.Start(psi)) { }
                         }
                         catch { }
                     }
@@ -148,7 +148,10 @@ namespace KapamilyaSerenaWindows
                 {
                     foreach (Process proc in Process.GetProcessesByName(procName))
                     {
-                        try { proc.Kill(); } catch { }
+                        using (proc)
+                        {
+                            try { proc.Kill(); } catch { }
+                        }
                     }
                 }
             }
@@ -187,19 +190,41 @@ namespace KapamilyaSerenaWindows
                 Type shellType = Type.GetTypeFromProgID("WScript.Shell");
                 if (shellType != null)
                 {
-                    object shell = Activator.CreateInstance(shellType);
-                    foreach (string linkName in new string[] { "Kapamilya Serena.lnk", "Kapamilya Serena for Windows.lnk" })
+                    object shell = null;
+                    try
                     {
-                        string desktopLink = Path.Combine(
-                            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-                            linkName
-                        );
-                        object shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { desktopLink });
-                        Type scType = shortcut.GetType();
-                        scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
-                        scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { installDir });
-                        scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v4.0.0 — Powered by Gemma 4 (Developed by Google DeepMind)" });
-                        scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+                        shell = Activator.CreateInstance(shellType);
+                        foreach (string linkName in new string[] { "Kapamilya Serena.lnk", "Kapamilya Serena for Windows.lnk" })
+                        {
+                            object shortcut = null;
+                            try
+                            {
+                                string desktopLink = Path.Combine(
+                                    Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                                    linkName
+                                );
+                                shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { desktopLink });
+                                Type scType = shortcut.GetType();
+                                scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
+                                scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { installDir });
+                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.0.0 — Powered by Gemma 4 (Developed by Google DeepMind)" });
+                                scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+                            }
+                            finally
+                            {
+                                if (shortcut != null && Marshal.IsComObject(shortcut))
+                                {
+                                    try { Marshal.FinalReleaseComObject(shortcut); } catch { }
+                                }
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        if (shell != null && Marshal.IsComObject(shell))
+                        {
+                            try { Marshal.FinalReleaseComObject(shell); } catch { }
+                        }
                     }
                 }
             }
@@ -543,6 +568,7 @@ namespace KapamilyaSerenaWindows
         private bool _isBrowseMode = true;
         private IntPtr _virtualBufferWindowHandle = IntPtr.Zero;
         private DateTime _virtualBufferBuiltTime = DateTime.MinValue;
+        private readonly object _virtualBufferLock = new object();
         private readonly List<VirtualBufferEntry> _virtualLines = new List<VirtualBufferEntry>();
         private int _virtualLineIndex = -1;
         private int _virtualCharIndex = -1;
@@ -604,6 +630,7 @@ namespace KapamilyaSerenaWindows
         private bool _modUseHenkan = false;
         private bool _isKapamilyaModifierDown = false;
         private int _activeKapamilyaModifierVk = 0;
+        private DateTime _lastKapamilyaModifierDownTime = DateTime.MinValue;
         private bool _isInputHelpMode = false;
         private int _speechMode = 0; // 0 = しゃべる (Talk), 1 = ビープ音 (Beep), 2 = オフ (Off)
         private readonly List<string> _speechHistory = new List<string>();
@@ -670,30 +697,64 @@ namespace KapamilyaSerenaWindows
                     if (resName.EndsWith("kanji_dic.txt", StringComparison.OrdinalIgnoreCase))
                     {
                         using (Stream s = asm.GetManifestResourceStream(resName))
-                        using (StreamReader sr = new StreamReader(s, Encoding.UTF8))
                         {
-                            string line;
-                            while ((line = sr.ReadLine()) != null)
+                            if (s != null)
                             {
-                                int tab = line.IndexOf('\t');
-                                if (tab == 1 && line.Length > 2)
+                                using (StreamReader sr = new StreamReader(s, Encoding.UTF8))
                                 {
-                                    char ch = line[0];
-                                    string desc = line.Substring(2).Trim();
-                                    if (!_kanjiDic.ContainsKey(ch))
-                                    {
-                                        _kanjiDic[ch] = desc;
-                                    }
+                                    ParseKanjiDictionaryStream(sr);
                                 }
                             }
                         }
                         break;
                     }
                 }
+
+                if (_kanjiDic.Count == 0)
+                {
+                    string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                    string[] candidatePaths = new string[]
+                    {
+                        Path.Combine(baseDir, @"dic\kanji_dic.txt"),
+                        Path.Combine(baseDir, @"src\kanji_dic.txt"),
+                        Path.Combine(baseDir, "kanji_dic.txt"),
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"KapamilyaSerena\dic\kanji_dic.txt")
+                    };
+                    foreach (string dicPath in candidatePaths)
+                    {
+                        if (File.Exists(dicPath))
+                        {
+                            using (StreamReader sr = new StreamReader(dicPath, Encoding.UTF8))
+                            {
+                                ParseKanjiDictionaryStream(sr);
+                            }
+                            if (_kanjiDic.Count > 0) break;
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("Kanji dictionary load warning: " + ex.Message);
+            }
+        }
+
+        private void ParseKanjiDictionaryStream(StreamReader sr)
+        {
+            string line;
+            while ((line = sr.ReadLine()) != null)
+            {
+                if (line.Length > 0 && line[0] == '\uFEFF') line = line.Substring(1);
+                int tab = line.IndexOf('\t');
+                if (tab == 1 && line.Length > 2)
+                {
+                    char ch = line[0];
+                    string desc = line.Substring(2).Trim();
+                    if (!_kanjiDic.ContainsKey(ch))
+                    {
+                        _kanjiDic[ch] = desc;
+                    }
+                }
             }
         }
 
@@ -1135,7 +1196,15 @@ namespace KapamilyaSerenaWindows
 
         private bool IsAnyKapamilyaModifierCurrentlyPressed()
         {
-            if (_isKapamilyaModifierDown) return true;
+            if (_isKapamilyaModifierDown)
+            {
+                if ((DateTime.UtcNow - _lastKapamilyaModifierDownTime).TotalSeconds <= 15.0)
+                {
+                    return true;
+                }
+                _isKapamilyaModifierDown = false;
+                _activeKapamilyaModifierVk = 0;
+            }
             if (_modUseMuhenkan && (GetKeyState(0x1D) & 0x8000) != 0) return true;
             if (_modUseInsert && (GetKeyState(0x2D) & 0x8000) != 0) return true;
             if (_modUseCapsLock && (((GetKeyState(0x14) & 0x8000) != 0) || ((GetKeyState(0xF0) & 0x8000) != 0))) return true;
@@ -1154,12 +1223,13 @@ namespace KapamilyaSerenaWindows
                     bool isKeyUp = (wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP);
 
                     // Track Kapamilya Modifier Key (無変換 / Insert / CapsLock / 変換) state
-                    if (IsKapamilyaModifierKey(vkCode))
+                    if (IsKapamilyaModifierKey(vkCode) || (isKeyUp && _isKapamilyaModifierDown && vkCode == _activeKapamilyaModifierVk))
                     {
                         if (isKeyDown)
                         {
                             _isKapamilyaModifierDown = true;
                             _activeKapamilyaModifierVk = vkCode;
+                            _lastKapamilyaModifierDownTime = DateTime.UtcNow;
                             return (IntPtr)1;
                         }
                         if (isKeyUp)
@@ -1411,7 +1481,7 @@ namespace KapamilyaSerenaWindows
                 uint tid;
                 IntPtr hwnd = GetActiveFocusedOrCaretHwnd(out tid);
                 IntPtr hkl = GetKeyboardLayout(tid);
-                int langId = ((int)hkl.ToInt64()) & 0xFFFF;
+                int langId = (int)(hkl.ToInt64() & 0xFFFF);
                 int primaryLang = langId & 0x3FF;
 
                 bool imeOpen = false;
@@ -1422,9 +1492,15 @@ namespace KapamilyaSerenaWindows
                     IntPtr hIMC = ImmGetContext(hwnd);
                     if (hIMC != IntPtr.Zero)
                     {
-                        imeOpen = ImmGetOpenStatus(hIMC);
-                        ImmGetConversionStatus(hIMC, out convMode, out sentMode);
-                        ImmReleaseContext(hwnd, hIMC);
+                        try
+                        {
+                            imeOpen = ImmGetOpenStatus(hIMC);
+                            ImmGetConversionStatus(hIMC, out convMode, out sentMode);
+                        }
+                        finally
+                        {
+                            ImmReleaseContext(hwnd, hIMC);
+                        }
                     }
                 }
 
@@ -1571,18 +1647,26 @@ namespace KapamilyaSerenaWindows
                 IntPtr fg = GetForegroundWindow();
                 if (fg == IntPtr.Zero) return;
 
-                if (fg != _virtualBufferWindowHandle || _virtualLines.Count == 0 || (DateTime.Now - _virtualBufferBuiltTime).TotalSeconds > 6.0)
+                bool needsRebuild;
+                lock (_virtualBufferLock)
+                {
+                    needsRebuild = (fg != _virtualBufferWindowHandle || _virtualLines.Count == 0 || (DateTime.Now - _virtualBufferBuiltTime).TotalSeconds > 6.0);
+                }
+                if (needsRebuild)
                 {
                     RebuildVirtualBufferForForegroundWindow(fg);
                 }
 
-                if (_virtualLines.Count == 0) return;
-                if (_virtualLineIndex < 0 || _virtualLineIndex >= _virtualLines.Count)
+                string lineText = "";
+                lock (_virtualBufferLock)
                 {
-                    _virtualLineIndex = 0;
+                    if (_virtualLines.Count == 0) return;
+                    if (_virtualLineIndex < 0 || _virtualLineIndex >= _virtualLines.Count)
+                    {
+                        _virtualLineIndex = 0;
+                    }
+                    lineText = _virtualLines[_virtualLineIndex].Text ?? "";
                 }
-
-                string lineText = _virtualLines[_virtualLineIndex].Text ?? "";
                 if (string.IsNullOrEmpty(lineText)) return;
 
                 if (_virtualCharIndex < 0)
@@ -1776,8 +1860,13 @@ namespace KapamilyaSerenaWindows
                                 if (lines.Length > 0)
                                 {
                                     int delta = (key == Keys.Down) ? 1 : -1;
-                                    _virtualLineIndex = Math.Max(0, Math.Min(lines.Length - 1, _virtualLineIndex + delta));
-                                    SpeakMultilingual(lines[_virtualLineIndex], interrupt: true);
+                                    string lineToSpeak;
+                                    lock (_virtualBufferLock)
+                                    {
+                                        _virtualLineIndex = Math.Max(0, Math.Min(lines.Length - 1, _virtualLineIndex + delta));
+                                        lineToSpeak = lines[_virtualLineIndex];
+                                    }
+                                    SpeakMultilingual(lineToSpeak, interrupt: true);
                                 }
                             }
                         }
@@ -1915,14 +2004,23 @@ namespace KapamilyaSerenaWindows
                     {
                         string[] args = new string[] { "mecab", "-d", dicDir, "-r", rcPath };
                         IntPtr[] argPtrs = new IntPtr[args.Length];
-                        for (int i = 0; i < args.Length; i++)
+                        try
                         {
-                            byte[] b = Encoding.UTF8.GetBytes(args[i] + "\0");
-                            argPtrs[i] = Marshal.AllocHGlobal(b.Length);
-                            Marshal.Copy(b, 0, argPtrs[i], b.Length);
+                            for (int i = 0; i < args.Length; i++)
+                            {
+                                byte[] b = Encoding.UTF8.GetBytes(args[i] + "\0");
+                                argPtrs[i] = Marshal.AllocHGlobal(b.Length);
+                                Marshal.Copy(b, 0, argPtrs[i], b.Length);
+                            }
+                            _mecabPtr = mecab_new(args.Length, argPtrs);
                         }
-                        _mecabPtr = mecab_new(args.Length, argPtrs);
-                        for (int i = 0; i < argPtrs.Length; i++) Marshal.FreeHGlobal(argPtrs[i]);
+                        finally
+                        {
+                            for (int i = 0; i < argPtrs.Length; i++)
+                            {
+                                if (argPtrs[i] != IntPtr.Zero) Marshal.FreeHGlobal(argPtrs[i]);
+                            }
+                        }
                     }
 
                     if (_mecabPtr == IntPtr.Zero)
@@ -1943,9 +2041,15 @@ namespace KapamilyaSerenaWindows
 
                     byte[] vBytes = Encoding.Default.GetBytes(voicePath + "\0");
                     IntPtr vPtr = Marshal.AllocHGlobal(vBytes.Length);
-                    Marshal.Copy(vBytes, 0, vPtr, vBytes.Length);
-                    HTS_Engine_load(_htsEnginePtr, ref vPtr, 1);
-                    Marshal.FreeHGlobal(vPtr);
+                    try
+                    {
+                        Marshal.Copy(vBytes, 0, vPtr, vBytes.Length);
+                        HTS_Engine_load(_htsEnginePtr, ref vPtr, 1);
+                    }
+                    finally
+                    {
+                        if (vPtr != IntPtr.Zero) Marshal.FreeHGlobal(vPtr);
+                    }
 
                     HTS_Engine_set_fperiod(_htsEnginePtr, (IntPtr)_jtalkFramePeriod);
                     HTS_Engine_set_speed(_htsEnginePtr, GetEffectiveJTalkSpeed());
@@ -1988,6 +2092,11 @@ namespace KapamilyaSerenaWindows
             {
                 try
                 {
+                    if (interrupt && myGen < Volatile.Read(ref _speechGenerationId))
+                    {
+                        return true;
+                    }
+
                     if (interrupt && _activeWavPlayer != null)
                     {
                         try { _activeWavPlayer.Stop(); } catch { }
@@ -2004,14 +2113,14 @@ namespace KapamilyaSerenaWindows
                         while (nodePtr != IntPtr.Zero && featPtrs.Count < 900)
                         {
                             mecab_node_t node = (mecab_node_t)Marshal.PtrToStructure(nodePtr, typeof(mecab_node_t));
-                            if (node.stat != 2 && node.stat != 3 && node.length > 0)
+                            if (node.stat != 2 && node.stat != 3 && node.length > 0 && node.surface != IntPtr.Zero && node.feature != IntPtr.Zero)
                             {
                                 byte[] surfBytes = new byte[node.length];
                                 Marshal.Copy(node.surface, surfBytes, 0, node.length);
                                 string surf = Encoding.UTF8.GetString(surfBytes);
 
                                 int fLen = 0;
-                                while (Marshal.ReadByte(node.feature, fLen) != 0) fLen++;
+                                while (fLen < 4096 && Marshal.ReadByte(node.feature, fLen) != 0) fLen++;
                                 byte[] fBytes = new byte[fLen];
                                 Marshal.Copy(node.feature, fBytes, 0, fLen);
                                 string feat = Encoding.UTF8.GetString(fBytes);
@@ -2070,8 +2179,17 @@ namespace KapamilyaSerenaWindows
                         foreach (IntPtr p in featPtrs) Marshal.FreeHGlobal(p);
                     }
 
+                    if (interrupt && myGen < Volatile.Read(ref _speechGenerationId))
+                    {
+                        return true;
+                    }
+
                     if (File.Exists(tempWav))
                     {
+                        if (_activeWavPlayer != null)
+                        {
+                            try { _activeWavPlayer.Dispose(); } catch { }
+                        }
                         _activeWavPlayer = new SoundPlayer(tempWav);
                         if (synchronous) _activeWavPlayer.PlaySync();
                         else _activeWavPlayer.Play();
@@ -2089,24 +2207,43 @@ namespace KapamilyaSerenaWindows
         public void StopSpeech()
         {
             Interlocked.Increment(ref _speechGenerationId);
-            lock (_speechLock)
+            Action doStop = () =>
+            {
+                lock (_speechLock)
+                {
+                    try
+                    {
+                        if (_activeWavPlayer != null)
+                        {
+                            _activeWavPlayer.Stop();
+                        }
+                    }
+                    catch { }
+                    try
+                    {
+                        if (_sapiVoice != null && _sapiType != null)
+                        {
+                            _sapiType.InvokeMember("Speak", BindingFlags.InvokeMethod, null, _sapiVoice, new object[] { "", 2 });
+                        }
+                    }
+                    catch { }
+                }
+            };
+
+            if (Monitor.TryEnter(_speechLock, 15))
             {
                 try
                 {
-                    if (_activeWavPlayer != null)
-                    {
-                        _activeWavPlayer.Stop();
-                    }
+                    doStop();
                 }
-                catch { }
-                try
+                finally
                 {
-                    if (_sapiVoice != null && _sapiType != null)
-                    {
-                        _sapiType.InvokeMember("Speak", BindingFlags.InvokeMethod, null, _sapiVoice, new object[] { "", 2 });
-                    }
+                    Monitor.Exit(_speechLock);
                 }
-                catch { }
+            }
+            else
+            {
+                ThreadPool.QueueUserWorkItem(_ => doStop());
             }
         }
 
@@ -2139,15 +2276,26 @@ namespace KapamilyaSerenaWindows
                     }
                 }
 
-                // 2. Check installed voices directory (%LOCALAPPDATA%\KapamilyaSerena\voices)
-                string voiceFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"KapamilyaSerena\voices\" + resKey);
-                if (File.Exists(voiceFile))
+                // 2. Check bundled waves/ or src/ directory and installed voices directory (%LOCALAPPDATA%\KapamilyaSerena\voices)
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string[] candidateFiles = new string[]
                 {
-                    using (SoundPlayer sp = new SoundPlayer(voiceFile))
+                    Path.Combine(baseDir, @"waves\" + resKey),
+                    Path.Combine(baseDir, @"src\" + resKey),
+                    Path.Combine(baseDir, resKey),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"KapamilyaSerena\voices\" + resKey),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"KapamilyaSerena\waves\" + resKey)
+                };
+                foreach (string voiceFile in candidateFiles)
+                {
+                    if (File.Exists(voiceFile))
                     {
-                        if (synchronous) sp.PlaySync();
-                        else sp.Play();
-                        return;
+                        using (SoundPlayer sp = new SoundPlayer(voiceFile))
+                        {
+                            if (synchronous) sp.PlaySync();
+                            else sp.Play();
+                            return;
+                        }
                     }
                 }
 
@@ -2166,7 +2314,7 @@ namespace KapamilyaSerenaWindows
                 Directory.CreateDirectory(cacheDir);
 
                 int neuralRate = _isDeafblindMode ? 35 : 50;
-                int hash = Math.Abs((neuralVoiceName + "|" + neuralRate + "|" + text).GetHashCode());
+                int hash = (neuralVoiceName + "|" + neuralRate + "|" + text).GetHashCode() & 0x7FFFFFFF;
                 string cachedWav = Path.Combine(cacheDir, neuralVoiceName + "_" + hash + ".wav");
 
                 if (!File.Exists(cachedWav))
@@ -2200,16 +2348,28 @@ namespace KapamilyaSerenaWindows
                             CreateNoWindow = true,
                             UseShellExecute = false
                         };
-                        Process p = Process.Start(psi);
-                        if (p != null) p.WaitForExit(3500);
+                        using (Process p = Process.Start(psi))
+                        {
+                            if (p != null && !p.WaitForExit(3500))
+                            {
+                                try { p.Kill(); } catch { }
+                            }
+                        }
                     }
                 }
 
                 if (File.Exists(cachedWav) && new FileInfo(cachedWav).Length > 100)
                 {
-                    _activeWavPlayer = new SoundPlayer(cachedWav);
-                    if (synchronous) _activeWavPlayer.PlaySync();
-                    else _activeWavPlayer.Play();
+                    lock (_speechLock)
+                    {
+                        if (_activeWavPlayer != null)
+                        {
+                            try { _activeWavPlayer.Dispose(); } catch { }
+                        }
+                        _activeWavPlayer = new SoundPlayer(cachedWav);
+                        if (synchronous) _activeWavPlayer.PlaySync();
+                        else _activeWavPlayer.Play();
+                    }
                     return true;
                 }
             }
@@ -2369,6 +2529,9 @@ namespace KapamilyaSerenaWindows
             SpeakRaw(cleaned, lang, interrupt: interrupt, synchronous: false);
         }
 
+        private string _lastSelectedSapiLangCode = "";
+        private readonly Dictionary<string, object> _cachedSapiVoiceTokens = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
         private void SpeakRaw(string text, string langCode, bool interrupt, bool synchronous)
         {
             // 1. Tagalog -> Forcibly invoke Microsoft Female Tagalog Voice (fil-PH-BlessicaNeural)!
@@ -2402,6 +2565,17 @@ namespace KapamilyaSerenaWindows
                 }
                 if (_engineModeIndex != 3 && _jtalkReady)
                 {
+                    if (!synchronous && !Thread.CurrentThread.IsThreadPoolThread)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            if (!SynthesizeAndPlayOpenJTalk(text, interrupt, false))
+                            {
+                                SpeakWithOneCoreOrSapi(text, langCode, interrupt, false);
+                            }
+                        });
+                        return;
+                    }
                     if (SynthesizeAndPlayOpenJTalk(text, interrupt, synchronous))
                     {
                         return;
@@ -2426,15 +2600,26 @@ namespace KapamilyaSerenaWindows
                 return;
             }
 
+            if (!synchronous && !Thread.CurrentThread.IsThreadPoolThread)
+            {
+                ThreadPool.QueueUserWorkItem(_ => SpeakWithOneCoreOrSapi(text, langCode, interrupt, false));
+                return;
+            }
+
             SpeakWithOneCoreOrSapi(text, langCode, interrupt, synchronous);
         }
 
         private void SpeakWithOneCoreOrSapi(string text, string langCode, bool interrupt, bool synchronous)
         {
+            int myGen = Interlocked.Increment(ref _speechGenerationId);
             lock (_speechLock)
             {
                 try
                 {
+                    if (interrupt && myGen < Volatile.Read(ref _speechGenerationId))
+                    {
+                        return;
+                    }
                     if (_sapiVoice == null || _sapiType == null) return;
                     SelectBestOneCoreOrNaturalVoice(langCode);
 
@@ -2454,48 +2639,98 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
+                if (string.Equals(_lastSelectedSapiLangCode, langCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                object cachedToken;
+                if (_cachedSapiVoiceTokens.TryGetValue(langCode, out cachedToken) && cachedToken != null)
+                {
+                    _sapiType.InvokeMember("Voice", BindingFlags.SetProperty, null, _sapiVoice, new object[] { cachedToken });
+                    _lastSelectedSapiLangCode = langCode;
+                    return;
+                }
+
                 // First inspect HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices (Windows 10/11 OneCore & Natural Voices)
                 Type catType = Type.GetTypeFromProgID("SAPI.SpObjectTokenCategory");
                 if (catType != null)
                 {
-                    object cat = Activator.CreateInstance(catType);
-                    catType.InvokeMember("SetId", BindingFlags.InvokeMethod, null, cat, new object[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices", false });
-                    object tokens = catType.InvokeMember("EnumerateTokens", BindingFlags.InvokeMethod, null, cat, null);
-                    if (tokens != null)
+                    object cat = null;
+                    object tokens = null;
+                    try
                     {
-                        Type tokensType = tokens.GetType();
-                        int count = (int)tokensType.InvokeMember("Count", BindingFlags.GetProperty, null, tokens, null);
-                        object bestToken = null;
-
-                        for (int i = 0; i < count; i++)
+                        cat = Activator.CreateInstance(catType);
+                        catType.InvokeMember("SetId", BindingFlags.InvokeMethod, null, cat, new object[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices", false });
+                        tokens = catType.InvokeMember("EnumerateTokens", BindingFlags.InvokeMethod, null, cat, null);
+                        if (tokens != null)
                         {
-                            object token = tokensType.InvokeMember("Item", BindingFlags.InvokeMethod, null, tokens, new object[] { i });
-                            Type tokenType = token.GetType();
-                            string desc = ((string)tokenType.InvokeMember("GetDescription", BindingFlags.InvokeMethod, null, token, null) ?? "");
+                            Type tokensType = tokens.GetType();
+                            int count = (int)tokensType.InvokeMember("Count", BindingFlags.GetProperty, null, tokens, null);
+                            object bestToken = null;
 
-                            if (langCode == "en" && (desc.IndexOf("Natural", StringComparison.OrdinalIgnoreCase) >= 0 && desc.IndexOf("English", StringComparison.OrdinalIgnoreCase) >= 0))
+                            for (int i = 0; i < count; i++)
                             {
-                                bestToken = token;
-                                break;
+                                object token = tokensType.InvokeMember("Item", BindingFlags.InvokeMethod, null, tokens, new object[] { i });
+                                Type tokenType = token.GetType();
+                                string desc = ((string)tokenType.InvokeMember("GetDescription", BindingFlags.InvokeMethod, null, token, null) ?? "");
+
+                                bool selectThis = false;
+                                bool breakNow = false;
+                                if (langCode == "en" && (desc.IndexOf("Natural", StringComparison.OrdinalIgnoreCase) >= 0 && desc.IndexOf("English", StringComparison.OrdinalIgnoreCase) >= 0))
+                                {
+                                    selectThis = true;
+                                    breakNow = true;
+                                }
+                                else if (langCode == "en" && (desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") || desc.Contains("David") || desc.Contains("Mark")))
+                                {
+                                    selectThis = true;
+                                }
+                                else if (langCode == "ja" && (desc.Contains("Nanami") || desc.Contains("Haruka") || desc.Contains("Ayumi") || desc.Contains("Sayaka") || desc.Contains("Ichiro")))
+                                {
+                                    selectThis = true;
+                                }
+                                else if (langCode == "zh" && (desc.Contains("Chinese") || desc.Contains("Huihui") || desc.Contains("Yaoyao")))
+                                {
+                                    selectThis = true;
+                                }
+
+                                if (selectThis)
+                                {
+                                    if (bestToken != null && bestToken != token && Marshal.IsComObject(bestToken))
+                                    {
+                                        try { Marshal.FinalReleaseComObject(bestToken); } catch { }
+                                    }
+                                    bestToken = token;
+                                    if (breakNow) break;
+                                }
+                                else
+                                {
+                                    if (token != null && Marshal.IsComObject(token))
+                                    {
+                                        try { Marshal.FinalReleaseComObject(token); } catch { }
+                                    }
+                                }
                             }
-                            if (langCode == "en" && (desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") || desc.Contains("David") || desc.Contains("Mark")))
+
+                            if (bestToken != null)
                             {
-                                bestToken = token;
-                            }
-                            else if (langCode == "ja" && (desc.Contains("Nanami") || desc.Contains("Haruka") || desc.Contains("Ayumi") || desc.Contains("Sayaka") || desc.Contains("Ichiro")))
-                            {
-                                bestToken = token;
-                            }
-                            else if (langCode == "zh" && (desc.Contains("Chinese") || desc.Contains("Huihui") || desc.Contains("Yaoyao")))
-                            {
-                                bestToken = token;
+                                _cachedSapiVoiceTokens[langCode] = bestToken;
+                                _lastSelectedSapiLangCode = langCode;
+                                _sapiType.InvokeMember("Voice", BindingFlags.SetProperty, null, _sapiVoice, new object[] { bestToken });
+                                return;
                             }
                         }
-
-                        if (bestToken != null)
+                    }
+                    finally
+                    {
+                        if (tokens != null && Marshal.IsComObject(tokens))
                         {
-                            _sapiType.InvokeMember("Voice", BindingFlags.SetProperty, null, _sapiVoice, new object[] { bestToken });
-                            return;
+                            try { Marshal.FinalReleaseComObject(tokens); } catch { }
+                        }
+                        if (cat != null && Marshal.IsComObject(cat))
+                        {
+                            try { Marshal.FinalReleaseComObject(cat); } catch { }
                         }
                     }
                 }
@@ -2559,6 +2794,11 @@ namespace KapamilyaSerenaWindows
             int clamped = Math.Max(0, Math.Min(100, percent));
             // NVDA-style progress bar beep formula: 110 Hz * 2^(percent / 25.0)
             double freq = 110.0 * Math.Pow(2.0, clamped / 25.0);
+            if (!Thread.CurrentThread.IsThreadPoolThread)
+            {
+                ThreadPool.QueueUserWorkItem(_ => PlaySynthesizedChordSequence(new double[] { freq }, new int[] { 35 }, 0.5f));
+                return;
+            }
             PlaySynthesizedChordSequence(new double[] { freq }, new int[] { 35 }, 0.5f);
         }
 
@@ -2589,6 +2829,11 @@ namespace KapamilyaSerenaWindows
         public static void PlayFocusChime(float normX, float normY)
         {
             double pitchHz = 720.0 - (Math.Max(0f, Math.Min(1f, normY)) * 260.0);
+            if (!Thread.CurrentThread.IsThreadPoolThread)
+            {
+                ThreadPool.QueueUserWorkItem(_ => PlaySynthesizedChordSequence(new double[] { pitchHz }, new int[] { 25 }, normX));
+                return;
+            }
             PlaySynthesizedChordSequence(
                 new double[] { pitchHz },
                 new int[] { 25 },
@@ -2660,6 +2905,8 @@ namespace KapamilyaSerenaWindows
         {
             SystemEvents.SessionSwitch += (sender, e) =>
             {
+                _isKapamilyaModifierDown = false;
+                _activeKapamilyaModifierVk = 0;
                 if (e.Reason == SessionSwitchReason.SessionLock)
                 {
                     ThreadPool.QueueUserWorkItem(_ =>
@@ -2683,6 +2930,8 @@ namespace KapamilyaSerenaWindows
             {
                 if (e.Mode == PowerModes.Resume)
                 {
+                    _isKapamilyaModifierDown = false;
+                    _activeKapamilyaModifierVk = 0;
                     ThreadPool.QueueUserWorkItem(_ =>
                     {
                         Thread.Sleep(800);
@@ -2709,6 +2958,7 @@ namespace KapamilyaSerenaWindows
             try
             {
                 if (_mousePollTimer != null) _mousePollTimer.Stop();
+                if (_autoUpdateTimer != null) _autoUpdateTimer.Stop();
                 if (_focusHook != IntPtr.Zero) UnhookWinEvent(_focusHook);
                 if (_systemHook != IntPtr.Zero) UnhookWinEvent(_systemHook);
                 if (_keyboardHook != IntPtr.Zero) UnhookWindowsHookEx(_keyboardHook);
@@ -2746,6 +2996,8 @@ namespace KapamilyaSerenaWindows
             {
                 if (eventType == EVENT_SYSTEM_DESKTOPSWITCH)
                 {
+                    _isKapamilyaModifierDown = false;
+                    _activeKapamilyaModifierVk = 0;
                     PlayFocusChime(0.5f, 0.2f);
                     ThreadPool.QueueUserWorkItem(_ => AnnounceSecureDesktopAndUacDeepStatus(triggeredBySwitch: true));
                     return;
@@ -2861,16 +3113,20 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
-                if (focused == null || _virtualLines.Count == 0) return;
+                if (focused == null) return;
                 string fName = (focused.Current.Name ?? "").Trim();
                 if (string.IsNullOrEmpty(fName)) return;
 
-                for (int i = 0; i < _virtualLines.Count; i++)
+                lock (_virtualBufferLock)
                 {
-                    if (_virtualLines[i].Text.IndexOf(fName, StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (_virtualLines.Count == 0) return;
+                    for (int i = 0; i < _virtualLines.Count; i++)
                     {
-                        _virtualLineIndex = i;
-                        break;
+                        if (_virtualLines[i].Text.IndexOf(fName, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            _virtualLineIndex = i;
+                            break;
+                        }
                     }
                 }
             }
@@ -2957,7 +3213,7 @@ namespace KapamilyaSerenaWindows
                 if (_isBrowseMode)
                 {
                     // Descending 2-tone chime for Browse Mode
-                    PlaySynthesizedChordSequence(new double[] { 783.99, 523.25 }, new int[] { 45, 70 }, 0.5f);
+                    ThreadPool.QueueUserWorkItem(_ => PlaySynthesizedChordSequence(new double[] { 783.99, 523.25 }, new int[] { 45, 70 }, 0.5f));
                     if (announce)
                     {
                         string msg = !string.IsNullOrEmpty(reason)
@@ -2969,7 +3225,7 @@ namespace KapamilyaSerenaWindows
                 else
                 {
                     // Ascending 2-tone chime for Focus Mode (Editable Input)
-                    PlaySynthesizedChordSequence(new double[] { 523.25, 880.0 }, new int[] { 45, 75 }, 0.5f);
+                    ThreadPool.QueueUserWorkItem(_ => PlaySynthesizedChordSequence(new double[] { 523.25, 880.0 }, new int[] { 45, 75 }, 0.5f));
                     if (announce)
                     {
                         string msg = !string.IsNullOrEmpty(reason)
@@ -2983,101 +3239,111 @@ namespace KapamilyaSerenaWindows
 
         private void RebuildVirtualBufferForForegroundWindow(IntPtr fg)
         {
-            _virtualLines.Clear();
-            _virtualBufferWindowHandle = fg;
-            _virtualBufferBuiltTime = DateTime.Now;
+            List<VirtualBufferEntry> newEntries = new List<VirtualBufferEntry>();
 
-            if (fg == IntPtr.Zero) return;
-            try
+            if (fg != IntPtr.Zero)
             {
-                AutomationElement root = AutomationElement.FromHandle(fg);
-                if (root == null) return;
-
-                string winTitle = (root.Current.Name ?? "").Trim();
-                if (!string.IsNullOrEmpty(winTitle))
+                try
                 {
-                    _virtualLines.Add(new VirtualBufferEntry
+                    AutomationElement root = AutomationElement.FromHandle(fg);
+                    if (root != null)
                     {
-                        Text = "ウィンドウ: " + winTitle,
-                        RoleTag = "ウィンドウ",
-                        IsEditable = false,
-                        Element = root
-                    });
-                }
-
-                AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
-                if (all == null) return;
-
-                HashSet<string> recentSeen = new HashSet<string>();
-                int count = Math.Min(all.Count, 450);
-                for (int i = 0; i < count; i++)
-                {
-                    try
-                    {
-                        AutomationElement el = all[i];
-                        ControlType ct = el.Current.ControlType;
-                        string role = (el.Current.LocalizedControlType ?? "").Trim();
-                        string roleLower = role.ToLowerInvariant();
-                        string cls = (el.Current.ClassName ?? "").ToLowerInvariant();
-                        string name = (el.Current.Name ?? "").Trim();
-
-                        // Also extract ValuePattern or TextPattern text if Name is empty
-                        if (string.IsNullOrEmpty(name))
+                        string winTitle = (root.Current.Name ?? "").Trim();
+                        if (!string.IsNullOrEmpty(winTitle))
                         {
-                            object vpObj;
-                            if (el.TryGetCurrentPattern(ValuePattern.Pattern, out vpObj))
+                            newEntries.Add(new VirtualBufferEntry
                             {
-                                name = (((ValuePattern)vpObj).Current.Value ?? "").Trim();
-                            }
-                            else
-                            {
-                                object tpObj;
-                                if (el.TryGetCurrentPattern(TextPattern.Pattern, out tpObj))
-                                {
-                                    name = (((TextPattern)tpObj).DocumentRange.GetText(1000) ?? "").Trim();
-                                }
-                            }
+                                Text = "ウィンドウ: " + winTitle,
+                                RoleTag = "ウィンドウ",
+                                IsEditable = false,
+                                Element = root
+                            });
                         }
 
-                        if (string.IsNullOrWhiteSpace(name)) continue;
-
-                        bool isEdit = IsEditableTextInputElement(el);
-                        string prefix = "";
-                        if (ct == ControlType.Header || roleLower.Contains("見出し") || roleLower.Contains("heading") || cls.Contains("heading"))
-                            prefix = "見出し: ";
-                        else if (ct == ControlType.Hyperlink || roleLower.Contains("リンク") || roleLower.Contains("link"))
-                            prefix = "リンク: ";
-                        else if (ct == ControlType.Button || roleLower.Contains("ボタン") || roleLower.Contains("button"))
-                            prefix = "ボタン: ";
-                        else if (ct == ControlType.List || ct == ControlType.ListItem || roleLower.Contains("リスト") || roleLower.Contains("list"))
-                            prefix = "リスト項目: ";
-                        else if (isEdit)
-                            prefix = "文字入力欄（文字を打てます）: ";
-                        else if (ct == ControlType.Group || roleLower.Contains("ランドマーク") || roleLower.Contains("領域") || roleLower.Contains("region") || roleLower.Contains("navigation") || roleLower.Contains("main"))
-                            prefix = "ランドマーク: ";
-
-                        string[] rawLines = name.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                        foreach (string rawLine in rawLines)
+                        AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                        if (all != null)
                         {
-                            string cleanLine = rawLine.Trim();
-                            if (string.IsNullOrEmpty(cleanLine)) continue;
-                            if (recentSeen.Contains(cleanLine)) continue;
-                            recentSeen.Add(cleanLine);
-
-                            _virtualLines.Add(new VirtualBufferEntry
+                            HashSet<string> recentSeen = new HashSet<string>();
+                            int count = Math.Min(all.Count, 450);
+                            for (int i = 0; i < count; i++)
                             {
-                                Text = prefix + cleanLine,
-                                RoleTag = role,
-                                IsEditable = isEdit,
-                                Element = el
-                            });
-                            prefix = ""; // Only prefix first line of a multi-line element
+                                try
+                                {
+                                    AutomationElement el = all[i];
+                                    ControlType ct = el.Current.ControlType;
+                                    string role = (el.Current.LocalizedControlType ?? "").Trim();
+                                    string roleLower = role.ToLowerInvariant();
+                                    string cls = (el.Current.ClassName ?? "").ToLowerInvariant();
+                                    string name = (el.Current.Name ?? "").Trim();
+
+                                    // Also extract ValuePattern or TextPattern text if Name is empty
+                                    if (string.IsNullOrEmpty(name))
+                                    {
+                                        object vpObj;
+                                        if (el.TryGetCurrentPattern(ValuePattern.Pattern, out vpObj))
+                                        {
+                                            name = (((ValuePattern)vpObj).Current.Value ?? "").Trim();
+                                        }
+                                        else
+                                        {
+                                            object tpObj;
+                                            if (el.TryGetCurrentPattern(TextPattern.Pattern, out tpObj))
+                                            {
+                                                name = (((TextPattern)tpObj).DocumentRange.GetText(1000) ?? "").Trim();
+                                            }
+                                        }
+                                    }
+
+                                    if (string.IsNullOrWhiteSpace(name)) continue;
+
+                                    bool isEdit = IsEditableTextInputElement(el);
+                                    string prefix = "";
+                                    if (ct == ControlType.Header || roleLower.Contains("見出し") || roleLower.Contains("heading") || cls.Contains("heading"))
+                                        prefix = "見出し: ";
+                                    else if (ct == ControlType.Hyperlink || roleLower.Contains("リンク") || roleLower.Contains("link"))
+                                        prefix = "リンク: ";
+                                    else if (ct == ControlType.Button || roleLower.Contains("ボタン") || roleLower.Contains("button"))
+                                        prefix = "ボタン: ";
+                                    else if (ct == ControlType.List || ct == ControlType.ListItem || roleLower.Contains("リスト") || roleLower.Contains("list"))
+                                        prefix = "リスト項目: ";
+                                    else if (isEdit)
+                                        prefix = "文字入力欄（文字を打てます）: ";
+                                    else if (ct == ControlType.Group || roleLower.Contains("ランドマーク") || roleLower.Contains("領域") || roleLower.Contains("region") || roleLower.Contains("navigation") || roleLower.Contains("main"))
+                                        prefix = "ランドマーク: ";
+
+                                    string[] rawLines = name.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                                    foreach (string rawLine in rawLines)
+                                    {
+                                        string cleanLine = rawLine.Trim();
+                                        if (string.IsNullOrEmpty(cleanLine)) continue;
+                                        if (recentSeen.Contains(cleanLine)) continue;
+                                        recentSeen.Add(cleanLine);
+
+                                        newEntries.Add(new VirtualBufferEntry
+                                        {
+                                            Text = prefix + cleanLine,
+                                            RoleTag = role,
+                                            IsEditable = isEdit,
+                                            Element = el
+                                        });
+                                        prefix = ""; // Only prefix first line of a multi-line element
+                                    }
+                                }
+                                catch { }
+                            }
                         }
                     }
-                    catch { }
                 }
+                catch { }
             }
-            catch { }
+
+            lock (_virtualBufferLock)
+            {
+                _virtualLines.Clear();
+                _virtualLines.AddRange(newEntries);
+                _virtualBufferWindowHandle = fg;
+                _virtualBufferBuiltTime = DateTime.Now;
+            }
         }
 
         private void StepVirtualBufferLine(int delta)
@@ -3087,35 +3353,67 @@ namespace KapamilyaSerenaWindows
                 IntPtr fg = GetForegroundWindow();
                 if (fg == IntPtr.Zero) return;
 
-                if (fg != _virtualBufferWindowHandle || _virtualLines.Count == 0 || (DateTime.Now - _virtualBufferBuiltTime).TotalSeconds > 6.0)
+                bool needsRebuild;
+                lock (_virtualBufferLock)
+                {
+                    needsRebuild = (fg != _virtualBufferWindowHandle || _virtualLines.Count == 0 || (DateTime.Now - _virtualBufferBuiltTime).TotalSeconds > 6.0);
+                }
+                if (needsRebuild)
                 {
                     RebuildVirtualBufferForForegroundWindow(fg);
                 }
 
-                if (_virtualLines.Count == 0)
+                VirtualBufferEntry entry = null;
+                int totalCount = 0;
+                int currentIdx = 0;
+                bool hitStart = false;
+                bool hitEnd = false;
+
+                lock (_virtualBufferLock)
+                {
+                    totalCount = _virtualLines.Count;
+                    if (totalCount == 0)
+                    {
+                        entry = null;
+                    }
+                    else
+                    {
+                        _virtualLineIndex += delta;
+                        _virtualCharIndex = -1;
+                        if (_virtualLineIndex < 0)
+                        {
+                            _virtualLineIndex = 0;
+                            hitStart = true;
+                        }
+                        else if (_virtualLineIndex >= totalCount)
+                        {
+                            _virtualLineIndex = totalCount - 1;
+                            hitEnd = true;
+                        }
+                        currentIdx = _virtualLineIndex;
+                        entry = _virtualLines[currentIdx];
+                    }
+                }
+
+                if (entry == null)
                 {
                     SpeakMultilingual("この画面に読み上げ可能なテキスト行が見つかりません。", interrupt: true);
                     return;
                 }
 
-                _virtualLineIndex += delta;
-                _virtualCharIndex = -1;
-                if (_virtualLineIndex < 0)
+                if (hitStart)
                 {
-                    _virtualLineIndex = 0;
                     PlayFocusChime(0.2f, 0.1f);
-                    SpeakMultilingual("先頭行: " + _virtualLines[0].Text, interrupt: true);
+                    SpeakMultilingual("先頭行: " + entry.Text, interrupt: true);
                     return;
                 }
-                if (_virtualLineIndex >= _virtualLines.Count)
+                if (hitEnd)
                 {
-                    _virtualLineIndex = _virtualLines.Count - 1;
                     PlayFocusChime(0.8f, 0.9f);
-                    SpeakMultilingual("最終行: " + _virtualLines[_virtualLineIndex].Text, interrupt: true);
+                    SpeakMultilingual("最終行: " + entry.Text, interrupt: true);
                     return;
                 }
 
-                VirtualBufferEntry entry = _virtualLines[_virtualLineIndex];
                 if (entry.Element != null)
                 {
                     try
@@ -3129,7 +3427,7 @@ namespace KapamilyaSerenaWindows
                     catch { }
                 }
 
-                PlayFocusChime(0.5f, (float)_virtualLineIndex / Math.Max(1, _virtualLines.Count));
+                PlayFocusChime(0.5f, (float)currentIdx / Math.Max(1, totalCount));
                 SpeakMultilingual(entry.Text, interrupt: true);
             }
             catch { }
@@ -3335,16 +3633,26 @@ namespace KapamilyaSerenaWindows
                     if (fg == IntPtr.Zero) return;
                     RebuildVirtualBufferForForegroundWindow(fg);
 
-                    if (_virtualLines.Count == 0)
+                    List<string> texts = new List<string>();
+                    lock (_virtualBufferLock)
+                    {
+                        if (_virtualLines.Count == 0)
+                        {
+                            texts = null;
+                        }
+                        else
+                        {
+                            int limit = Math.Min(_virtualLines.Count, 80);
+                            for (int i = 0; i < limit; i++)
+                            {
+                                texts.Add(_virtualLines[i].Text);
+                            }
+                        }
+                    }
+                    if (texts == null || texts.Count == 0)
                     {
                         SpeakMultilingual("読み上げるテキストが見つかりません。", interrupt: true);
                         return;
-                    }
-                    List<string> texts = new List<string>();
-                    int limit = Math.Min(_virtualLines.Count, 80);
-                    for (int i = 0; i < limit; i++)
-                    {
-                        texts.Add(_virtualLines[i].Text);
                     }
                     PlayFocusChime(0.5f, 0.2f);
                     SpeakMultilingual("全文読み上げ: " + string.Join("。 ", texts), interrupt: true);
@@ -3356,6 +3664,30 @@ namespace KapamilyaSerenaWindows
         // ====================================================================
         // 8. Spatial Finger/Cursor Position Estimation + Element + Image AI
         // ====================================================================
+        private static Rectangle GetPrimaryScreenBoundsSafe()
+        {
+            try
+            {
+                Screen primary = Screen.PrimaryScreen;
+                if (primary != null && primary.Bounds.Width > 0 && primary.Bounds.Height > 0)
+                {
+                    return primary.Bounds;
+                }
+            }
+            catch { }
+            return new Rectangle(0, 0, 1920, 1080);
+        }
+
+        private static bool IsValidFiniteRect(System.Windows.Rect rect)
+        {
+            return !rect.IsEmpty &&
+                   !double.IsNaN(rect.Left) && !double.IsInfinity(rect.Left) &&
+                   !double.IsNaN(rect.Top) && !double.IsInfinity(rect.Top) &&
+                   !double.IsNaN(rect.Width) && !double.IsInfinity(rect.Width) &&
+                   !double.IsNaN(rect.Height) && !double.IsInfinity(rect.Height) &&
+                   rect.Width > 0 && rect.Height > 0;
+        }
+
         private void OnPollTimerTick(object sender, EventArgs e)
         {
             if (!_mouseTrackingEnabled) return;
@@ -3369,7 +3701,9 @@ namespace KapamilyaSerenaWindows
                 string name = elem.Current.Name ?? "";
                 string ctrlType = elem.Current.LocalizedControlType ?? "";
                 System.Windows.Rect rect = elem.Current.BoundingRectangle;
-                string key = string.Format("{0}|{1}|{2:F0},{3:F0}", name, ctrlType, rect.Left, rect.Top);
+                double left = IsValidFiniteRect(rect) ? rect.Left : 0.0;
+                double top = IsValidFiniteRect(rect) ? rect.Top : 0.0;
+                string key = string.Format("{0}|{1}|{2:F0},{3:F0}", name, ctrlType, left, top);
 
                 if (key != _lastHoveredElementKey && (!string.IsNullOrWhiteSpace(name) || IsImageElement(elem)))
                 {
@@ -3382,8 +3716,8 @@ namespace KapamilyaSerenaWindows
 
         private string EstimateScreenPositionLabel(System.Windows.Rect rect)
         {
-            Rectangle scr = Screen.PrimaryScreen.Bounds;
-            if (scr.Width <= 0 || scr.Height <= 0 || rect.IsEmpty) return "画面中央";
+            Rectangle scr = GetPrimaryScreenBoundsSafe();
+            if (scr.Width <= 0 || scr.Height <= 0 || !IsValidFiniteRect(rect)) return "画面中央";
 
             double cx = rect.Left + rect.Width / 2.0;
             double cy = rect.Top + rect.Height / 2.0;
@@ -3447,16 +3781,16 @@ namespace KapamilyaSerenaWindows
             }
 
             System.Windows.Rect rect = elem.Current.BoundingRectangle;
-            Rectangle scr = Screen.PrimaryScreen.Bounds;
+            Rectangle scr = GetPrimaryScreenBoundsSafe();
             float normX = 0.5f, normY = 0.5f;
-            if (!rect.IsEmpty && !double.IsInfinity(rect.Left) && scr.Width > 0 && scr.Height > 0)
+            if (IsValidFiniteRect(rect) && scr.Width > 0 && scr.Height > 0)
             {
-                normX = (float)((rect.Left + rect.Width / 2.0) / scr.Width);
-                normY = (float)((rect.Top + rect.Height / 2.0) / scr.Height);
+                normX = (float)Math.Max(0.0, Math.Min(1.0, (rect.Left + rect.Width / 2.0) / scr.Width));
+                normY = (float)Math.Max(0.0, Math.Min(1.0, (rect.Top + rect.Height / 2.0) / scr.Height));
             }
 
             List<string> parts = new List<string>();
-            if (includeSpatialZone && !rect.IsEmpty && !double.IsInfinity(rect.Left))
+            if (includeSpatialZone && IsValidFiniteRect(rect))
             {
                 string zone = EstimateScreenPositionLabel(rect);
                 if (zone != _lastFingerZone || (DateTime.Now - _lastZoneTime).TotalSeconds > 2.5)
@@ -3524,7 +3858,7 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
-                if (rect.IsEmpty || double.IsInfinity(rect.Width) || rect.Width < 16 || rect.Height < 16)
+                if (!IsValidFiniteRect(rect) || rect.Width < 16 || rect.Height < 16)
                     return "";
 
                 int x = Math.Max(0, (int)rect.Left);
@@ -3876,7 +4210,7 @@ namespace KapamilyaSerenaWindows
                                 UseShellExecute = false,
                                 WorkingDirectory = installDir
                             };
-                            Process.Start(psi);
+                            using (Process p = Process.Start(psi)) { }
                             Application.Exit();
                         }
                         catch { }
@@ -3958,7 +4292,7 @@ namespace KapamilyaSerenaWindows
                     if (!string.IsNullOrEmpty(txt)) return txt;
                 }
 
-                // 3. Try Win32 WM_GETTEXT (for legacy Windows 8.1 / 10 / 11 Win32 controls)
+                // 3. Try Win32 WM_GETTEXT & MSAA IAccessible (for legacy Windows 8.1 / 10 / 11 Win32 controls)
                 int nativeHwnd = elem.Current.NativeWindowHandle;
                 if (nativeHwnd != 0)
                 {
@@ -3966,6 +4300,9 @@ namespace KapamilyaSerenaWindows
                     SendMessage((IntPtr)nativeHwnd, WM_GETTEXT, (IntPtr)sb.Capacity, sb);
                     string winTxt = sb.ToString().Trim();
                     if (!string.IsNullOrEmpty(winTxt)) return winTxt;
+
+                    string msaaName = TryGetMsaaAccessibleName((IntPtr)nativeHwnd);
+                    if (!string.IsNullOrEmpty(msaaName)) return msaaName;
                 }
 
                 // 4. Gemma 4 (Developed by Google DeepMind) Self-Healing Unlabeled Control Inference
@@ -4004,6 +4341,79 @@ namespace KapamilyaSerenaWindows
             }
             catch { }
             return "";
+        }
+
+        private static string TryGetMsaaAccessibleName(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return "";
+            object accObj = null;
+            try
+            {
+                Guid iidAccessible = new Guid("{618736e0-3c3d-11cf-810c-00aa00389b71}");
+                int hr = AccessibleObjectFromWindow(hwnd, OBJID_CLIENT, ref iidAccessible, out accObj);
+                if (hr >= 0 && accObj != null)
+                {
+                    object nameVal = accObj.GetType().InvokeMember(
+                        "accName",
+                        System.Reflection.BindingFlags.GetProperty,
+                        null,
+                        accObj,
+                        new object[] { 0 });
+                    if (nameVal != null)
+                    {
+                        return nameVal.ToString().Trim();
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                if (accObj != null && Marshal.IsComObject(accObj))
+                {
+                    try { Marshal.FinalReleaseComObject(accObj); } catch { }
+                }
+            }
+            return "";
+        }
+
+        private static string EscapeJsonString(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            StringBuilder sb = new StringBuilder(s.Length + 32);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                switch (c)
+                {
+                    case '\\': sb.Append("\\\\"); break;
+                    case '"': sb.Append("\\\""); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    case '\b': sb.Append("\\b"); break;
+                    case '\f': sb.Append("\\f"); break;
+                    default:
+                        if (c < 0x20)
+                            sb.AppendFormat("\\u{0:x4}", (int)c);
+                        else
+                            sb.Append(c);
+                        break;
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static string UnescapeJsonString(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            try
+            {
+                return Regex.Unescape(s.Replace("\\/", "/")).Trim();
+            }
+            catch
+            {
+                return s.Replace("\\n", "\n").Replace("\\r", "\r").Replace("\\t", "\t").Replace("\\\"", "\"").Replace("\\\\", "\\").Trim();
+            }
         }
 
         private readonly Dictionary<string, KeyValuePair<float[], string>> _embeddingGemma2RagStore = new Dictionary<string, KeyValuePair<float[], string>>(StringComparer.OrdinalIgnoreCase);
@@ -4119,7 +4529,7 @@ namespace KapamilyaSerenaWindows
                     req.Method = "POST";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 2500;
-                    string escaped = fullPrompt.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n");
+                    string escaped = EscapeJsonString(fullPrompt);
                     string payload = "{\"model\":\"" + modelName + "\",\"prompt\":\"" + escaped + "\",\"stream\":false}";
                     byte[] bodyBytes = Encoding.UTF8.GetBytes(payload);
                     using (Stream reqStream = req.GetRequestStream())
@@ -4133,7 +4543,7 @@ namespace KapamilyaSerenaWindows
                         Match m = Regex.Match(json, "\"response\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
                         if (m.Success)
                         {
-                            string ans = Regex.Unescape(m.Groups[1].Value).Trim();
+                            string ans = UnescapeJsonString(m.Groups[1].Value);
                             if (!string.IsNullOrEmpty(ans))
                             {
                                 MemorizeInEmbeddingGemma2Rag(userPrompt, ans);
@@ -4161,7 +4571,7 @@ namespace KapamilyaSerenaWindows
                     req.Method = "POST";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 6000;
-                    string escaped = fullPrompt.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n");
+                    string escaped = EscapeJsonString(fullPrompt);
                     string payload = "{\"contents\":[{\"parts\":[{\"text\":\"" + escaped + "\"}]}]}";
                     byte[] bodyBytes = Encoding.UTF8.GetBytes(payload);
                     using (Stream reqStream = req.GetRequestStream())
@@ -4175,7 +4585,7 @@ namespace KapamilyaSerenaWindows
                         Match m = Regex.Match(json, "\"text\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
                         if (m.Success)
                         {
-                            string ans = Regex.Unescape(m.Groups[1].Value).Trim();
+                            string ans = UnescapeJsonString(m.Groups[1].Value);
                             if (!string.IsNullOrEmpty(ans))
                             {
                                 MemorizeInEmbeddingGemma2Rag(userPrompt, ans);
@@ -4462,19 +4872,61 @@ namespace KapamilyaSerenaWindows
             dlg.Show();
         }
 
+        private string GetClipboardTextSafe()
+        {
+            string result = "";
+            try
+            {
+                if (this.InvokeRequired && this.IsHandleCreated && !this.IsDisposed)
+                {
+                    this.Invoke((MethodInvoker)delegate
+                    {
+                        try
+                        {
+                            if (Clipboard.ContainsText()) result = Clipboard.GetText() ?? "";
+                        }
+                        catch { }
+                    });
+                }
+                else
+                {
+                    if (Clipboard.ContainsText()) result = Clipboard.GetText() ?? "";
+                }
+            }
+            catch { }
+            return result;
+        }
+
+        private void SetClipboardTextSafe(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            try
+            {
+                if (this.InvokeRequired && this.IsHandleCreated && !this.IsDisposed)
+                {
+                    this.Invoke((MethodInvoker)delegate
+                    {
+                        try { Clipboard.SetText(text); } catch { }
+                    });
+                }
+                else
+                {
+                    Clipboard.SetText(text);
+                }
+            }
+            catch { }
+        }
+
         private void AnnounceClipboardContent()
         {
             try
             {
-                if (Clipboard.ContainsText())
+                string clip = GetClipboardTextSafe();
+                if (!string.IsNullOrWhiteSpace(clip))
                 {
-                    string clip = Clipboard.GetText();
-                    if (!string.IsNullOrWhiteSpace(clip))
-                    {
-                        PlayFocusChime(0.5f, 0.4f);
-                        SpeakMultilingual("クリップボード: " + (clip.Length > 400 ? clip.Substring(0, 400) + "...（以下省略）" : clip), interrupt: true);
-                        return;
-                    }
+                    PlayFocusChime(0.5f, 0.4f);
+                    SpeakMultilingual("クリップボード: " + (clip.Length > 400 ? clip.Substring(0, 400) + "...（以下省略）" : clip), interrupt: true);
+                    return;
                 }
                 SpeakMultilingual("クリップボードにテキストはありません。", interrupt: true);
             }
@@ -4592,7 +5044,7 @@ namespace KapamilyaSerenaWindows
             string[] tokens = lower.Split(new char[] { ' ', '\t', '\r', '\n', '/', '_', '-', ':', '、', '。' }, StringSplitOptions.RemoveEmptyEntries);
             for (int t = 0; t < tokens.Length; t++)
             {
-                int h = Math.Abs(tokens[t].GetHashCode());
+                int h = tokens[t].GetHashCode() & 0x7FFFFFFF;
                 vec[h % 96] += 1.0f;
                 vec[(h / 97) % 96] += 0.5f;
             }
@@ -4791,10 +5243,13 @@ namespace KapamilyaSerenaWindows
 
                 try { bestEl.SetFocus(); } catch { }
                 string winTitle = (root.Current.Name ?? "App").Trim();
-                if (!_windowsWorkflowMemory.ContainsKey(winTitle)) _windowsWorkflowMemory[winTitle] = new List<string>();
-                if (_windowsWorkflowMemory[winTitle].Count == 0 || _windowsWorkflowMemory[winTitle][_windowsWorkflowMemory[winTitle].Count - 1] != bestLabel)
+                lock (_windowsWorkflowMemory)
                 {
-                    _windowsWorkflowMemory[winTitle].Add(bestLabel);
+                    if (!_windowsWorkflowMemory.ContainsKey(winTitle)) _windowsWorkflowMemory[winTitle] = new List<string>();
+                    if (_windowsWorkflowMemory[winTitle].Count == 0 || _windowsWorkflowMemory[winTitle][_windowsWorkflowMemory[winTitle].Count - 1] != bestLabel)
+                    {
+                        _windowsWorkflowMemory[winTitle].Add(bestLabel);
+                    }
                 }
 
                 SpeakMultilingual("自律AIエージェント実行：EmbeddingGemma 2 ベクトル検索により「" + bestLabel + "」を特定し、フォーカスを移動しました。", interrupt: true);
@@ -4882,28 +5337,40 @@ namespace KapamilyaSerenaWindows
                 }
 
                 float[] curVec = ComputeEmbeddingGemma2Matryoshka128D(string.Join(" ", currentItems));
-                if (_previousScreenSnapshotElements.Count == 0)
+                List<string> added = new List<string>();
+                int removedCount = 0;
+                int simPct = 100;
+                bool wasEmptySnapshot = false;
+
+                lock (_windowsWorkflowMemory)
                 {
-                    _previousScreenSnapshotElements = currentItems;
-                    _previousScreenSnapshotVec = curVec;
+                    if (_previousScreenSnapshotElements.Count == 0)
+                    {
+                        _previousScreenSnapshotElements = currentItems;
+                        _previousScreenSnapshotVec = curVec;
+                        wasEmptySnapshot = true;
+                    }
+                    else
+                    {
+                        foreach (string item in currentItems)
+                        {
+                            if (!_previousScreenSnapshotElements.Contains(item)) added.Add(item);
+                        }
+                        foreach (string oldItem in _previousScreenSnapshotElements)
+                        {
+                            if (!currentItems.Contains(oldItem)) removedCount++;
+                        }
+                        simPct = (int)Math.Round(CosineSimilarity128D(_previousScreenSnapshotVec, curVec) * 100.0);
+                        _previousScreenSnapshotElements = currentItems;
+                        _previousScreenSnapshotVec = curVec;
+                    }
+                }
+
+                if (wasEmptySnapshot)
+                {
                     SpeakMultilingual("現在の画面状態（全" + currentItems.Count + "項目）をタイムマシンに記録しました。操作後にまた呼び出すと、変化した箇所だけを実況します！", interrupt: true);
                     return;
                 }
-
-                List<string> added = new List<string>();
-                int removedCount = 0;
-                foreach (string item in currentItems)
-                {
-                    if (!_previousScreenSnapshotElements.Contains(item)) added.Add(item);
-                }
-                foreach (string oldItem in _previousScreenSnapshotElements)
-                {
-                    if (!currentItems.Contains(oldItem)) removedCount++;
-                }
-
-                int simPct = (int)Math.Round(CosineSimilarity128D(_previousScreenSnapshotVec, curVec) * 100.0);
-                _previousScreenSnapshotElements = currentItems;
-                _previousScreenSnapshotVec = curVec;
 
                 if (added.Count == 0 && removedCount == 0)
                 {
@@ -4968,9 +5435,16 @@ namespace KapamilyaSerenaWindows
             try
             {
                 string winTitle = root != null ? (root.Current.Name ?? "現在のアプリ").Trim() : "現在のアプリ";
-                if (_windowsWorkflowMemory.ContainsKey(winTitle) && _windowsWorkflowMemory[winTitle].Count > 0)
+                string steps = null;
+                lock (_windowsWorkflowMemory)
                 {
-                    string steps = string.Join(" → ", _windowsWorkflowMemory[winTitle]);
+                    if (_windowsWorkflowMemory.ContainsKey(winTitle) && _windowsWorkflowMemory[winTitle].Count > 0)
+                    {
+                        steps = string.Join(" → ", _windowsWorkflowMemory[winTitle]);
+                    }
+                }
+                if (!string.IsNullOrEmpty(steps))
+                {
                     SpeakMultilingual("このアプリの記憶済み手順書：「" + steps + "」です。", interrupt: true);
                 }
                 else
@@ -5102,7 +5576,9 @@ namespace KapamilyaSerenaWindows
                 AutomationElement cur = elem;
                 while (cur != null && cur != AutomationElement.RootElement && depth < 25)
                 {
-                    cur = walker.GetParent(cur);
+                    AutomationElement parent = walker.GetParent(cur);
+                    if (parent == null || parent == cur) break;
+                    cur = parent;
                     depth++;
                 }
             }
@@ -5138,7 +5614,9 @@ namespace KapamilyaSerenaWindows
                         string r = (cur.Current.LocalizedControlType ?? cur.Current.ClassName ?? "要素").Trim();
                         chain.Add(string.IsNullOrEmpty(n) ? r : (r + "「" + (n.Length > 22 ? n.Substring(0, 22) : n) + "」"));
                         if (cur == AutomationElement.RootElement) break;
-                        cur = walker.GetParent(cur);
+                        AutomationElement parent = walker.GetParent(cur);
+                        if (parent == null || parent == cur) break;
+                        cur = parent;
                         safety++;
                     }
                     chain.Reverse();
@@ -5148,7 +5626,9 @@ namespace KapamilyaSerenaWindows
                     while (ch != null && childCount < 50)
                     {
                         childCount++;
-                        ch = walker.GetNextSibling(ch);
+                        AutomationElement nextCh = walker.GetNextSibling(ch);
+                        if (nextCh == null || nextCh == ch) break;
+                        ch = nextCh;
                     }
 
                     int hwndVal = target.Current.NativeWindowHandle;
@@ -5159,7 +5639,14 @@ namespace KapamilyaSerenaWindows
                         GetWindowThreadProcessId((IntPtr)hwndVal, out pid);
                         if (pid != 0)
                         {
-                            try { procName = Process.GetProcessById((int)pid).ProcessName; } catch { }
+                            try
+                            {
+                                using (Process p = Process.GetProcessById((int)pid))
+                                {
+                                    procName = p.ProcessName;
+                                }
+                            }
+                            catch { }
                         }
                     }
 
@@ -5289,6 +5776,10 @@ namespace KapamilyaSerenaWindows
                             }
                         }
                         catch { }
+                        finally
+                        {
+                            try { procs[i].Dispose(); } catch { }
+                        }
                     }
                     PlayFocusChime(0.5f, 0.85f);
                     SpeakMultilingual("タスクバー実行中ウィンドウ一覧（全" + apps.Count + "個）：" + string.Join("、", apps), interrupt: true);
@@ -5579,7 +6070,7 @@ namespace KapamilyaSerenaWindows
                         AnnounceWindowsToastAndActionCenterDirect();
                         break;
                     case HK_UAC_SECURE_DESK:
-                        AnnounceSecureDesktopAndUacDeepStatus(triggeredBySwitch: false);
+                        ThreadPool.QueueUserWorkItem(_ => AnnounceSecureDesktopAndUacDeepStatus(triggeredBySwitch: false));
                         break;
                     case HK_OBJ_PARENT:
                         NavigateObjectHierarchy("parent");
@@ -5889,9 +6380,10 @@ namespace KapamilyaSerenaWindows
                 StringBuilder candidateText = new StringBuilder();
                 try
                 {
-                    if (Clipboard.ContainsText())
+                    string clip = GetClipboardTextSafe();
+                    if (!string.IsNullOrWhiteSpace(clip))
                     {
-                        candidateText.AppendLine(Clipboard.GetText());
+                        candidateText.AppendLine(clip);
                     }
                 }
                 catch { }
@@ -5922,14 +6414,7 @@ namespace KapamilyaSerenaWindows
                 if (m.Success)
                 {
                     string otp = m.Groups[1].Value.Replace("-", "");
-                    try
-                    {
-                        this.Invoke((MethodInvoker)delegate
-                        {
-                            Clipboard.SetText(otp);
-                        });
-                    }
-                    catch { }
+                    SetClipboardTextSafe(otp);
                     string spelled = string.Join("、", otp.ToCharArray());
                     SpeakMultilingualForce(
                         string.Format("0秒ワンタイムパスワード抽出完了！認証コードは {0}（1文字ずつ読むと {1}）です。クリップボードに自動コピーしました。そのまま Ctrl+V で貼り付けできます！", otp, spelled),
@@ -6015,13 +6500,18 @@ namespace KapamilyaSerenaWindows
             "沖縄県（うちなーぐち：めんそーれ！なんくるないさー、ちばりよー！）"
         };
 
+        private static readonly Random _sharedRng = new Random();
+
         public void Announce47PrefectureAndTagalogGreeting()
         {
             try
             {
                 PlaySerenaStartupChime();
-                Random rng = new Random();
-                string pref = PrefectureGreetings[rng.Next(PrefectureGreetings.Length)];
+                string pref;
+                lock (_sharedRng)
+                {
+                    pref = PrefectureGreetings[_sharedRng.Next(PrefectureGreetings.Length)];
+                }
                 string nowStr = DateTime.Now.ToString("HH時mm分");
                 string msg = string.Format(
                     "Kapamilya 47都道府県ふるさと時報＆タガログ語の温もり！現在時刻は {0} です。本日のふるさと応援ボイスは、{1} そしてフィリピンの家族から：Mahal ka namin, aking Kapamilya! Kahit nasaan ka man, hindi ka nag-iisa. Mabuhay!",
@@ -6037,7 +6527,8 @@ namespace KapamilyaSerenaWindows
             {
                 if (_isBgmPlaying && _bgmPlayer != null)
                 {
-                    _bgmPlayer.Stop();
+                    try { _bgmPlayer.Stop(); _bgmPlayer.Dispose(); } catch { }
+                    _bgmPlayer = null;
                     _isBgmPlaying = false;
                     SpeakMultilingualForce("Kapamilya 音楽 BGM を停止しました。", interrupt: true);
                     return;
@@ -6050,6 +6541,10 @@ namespace KapamilyaSerenaWindows
                 }
                 if (File.Exists(wavPath))
                 {
+                    if (_bgmPlayer != null)
+                    {
+                        try { _bgmPlayer.Stop(); _bgmPlayer.Dispose(); } catch { }
+                    }
                     _bgmPlayer = new SoundPlayer(wavPath);
                     _bgmPlayer.PlayLooping();
                     _isBgmPlaying = true;
@@ -6069,6 +6564,11 @@ namespace KapamilyaSerenaWindows
         // ====================================================================
         public void ShowKapamilyaMenuDialog()
         {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(ShowKapamilyaMenuDialog));
+                return;
+            }
             try
             {
                 PlayFocusChime(0.5f, 0.65f);
@@ -6223,6 +6723,11 @@ namespace KapamilyaSerenaWindows
         // ====================================================================
         public void ShowModifierKeySettingsDialog()
         {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(ShowModifierKeySettingsDialog));
+                return;
+            }
             try
             {
                 Form dlg = new Form
@@ -6330,6 +6835,11 @@ namespace KapamilyaSerenaWindows
         // ====================================================================
         public void ShowSpeechHistoryViewerDialog()
         {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(ShowSpeechHistoryViewerDialog));
+                return;
+            }
             try
             {
                 Form dlg = new Form
@@ -6404,6 +6914,11 @@ namespace KapamilyaSerenaWindows
         // ====================================================================
         public void ShowKapamilyaQuitDialog()
         {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(ShowKapamilyaQuitDialog));
+                return;
+            }
             try
             {
                 Form dlg = new Form
