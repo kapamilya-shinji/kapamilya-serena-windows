@@ -1127,6 +1127,7 @@ namespace KapamilyaSerenaWindows
             trayMenu.Items.Add("🗾 47都道府県方言＆タガログ語 温もり挨拶 (Kapamilya+H)", null, (s, e) => Announce47PrefectureAndTagalogGreeting());
             trayMenu.Items.Add("📜 スピーチ履歴ビューア＆コピー (Kapamilya+W)", null, (s, e) => ShowSpeechHistoryViewerDialog());
             trayMenu.Items.Add("📋 要素リスト (Kapamilya+F7)", null, (s, e) => ShowElementsListDialog());
+            trayMenu.Items.Add("🎵 About ＆ 公式ポータル・音楽配信リンク (Shinji Sakiyama)", null, (s, e) => ShowAboutAndArtistLinksDialog());
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("🚪 終了 / 再起動 (Kapamilya+Q)", null, (s, e) => ShowKapamilyaQuitDialog());
 
@@ -6625,7 +6626,8 @@ namespace KapamilyaSerenaWindows
                     "17. 【音楽＆ヘルプ】🎵 Kapamilya 音楽 (kapamilya_installer_music.wav) BGM 再生 / 停止",
                     "18. 【音楽＆ヘルプ】📖 README (テキスト版ユーザーガイド) を開く",
                     "19. 【音楽＆ヘルプ】🌐 HTML ユーザーガイドを開く",
-                    "20. 【終了・再起動】🚪 Kapamilya Serena の終了・再起動ダイアログ (Kapamilya+Q)"
+                    "20. 【About＆音楽配信】🎤 About Kapamilya Serena ＆ 公式ポータル・音楽配信リンク (Shinji Sakiyama)",
+                    "21. 【終了・再起動】🚪 Kapamilya Serena の終了・再起動ダイアログ (Kapamilya+Q)"
                 };
 
                 lstMenu.Items.AddRange(menuItems);
@@ -6681,7 +6683,8 @@ namespace KapamilyaSerenaWindows
                             }
                             catch { }
                             break;
-                        case 19: ShowKapamilyaQuitDialog(); break;
+                        case 19: ShowAboutAndArtistLinksDialog(); break;
+                        case 20: ShowKapamilyaQuitDialog(); break;
                     }
                 };
 
@@ -6998,6 +7001,127 @@ namespace KapamilyaSerenaWindows
                     lstAction.Focus();
                     SpeakMultilingualForce("Kapamilya Serena 終了・再起動ダイアログです。1番：終了する。上下矢印で終了または再起動を選び、エンターキーを押してください。", interrupt: true);
                 };
+                dlg.Show();
+                dlg.Activate();
+            }
+            catch { }
+        }
+
+        // ====================================================================
+        // About Kapamilya Serena & Indie Artist Links Dialog (Shinji Sakiyama)
+        // ====================================================================
+        public void ShowAboutAndArtistLinksDialog()
+        {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(ShowAboutAndArtistLinksDialog));
+                return;
+            }
+            try
+            {
+                PlayFocusChime(0.5f, 0.72f);
+                Form dlg = new Form
+                {
+                    Text = "🎤 About Kapamilya Serena ＆ 公式ポータル・音楽配信リンク (Shinji Sakiyama)",
+                    Size = new Size(720, 480),
+                    StartPosition = FormStartPosition.CenterScreen,
+                    BackColor = Color.FromArgb(16, 20, 34),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 11.2f, FontStyle.Regular),
+                    KeyPreview = true,
+                    TopMost = true
+                };
+
+                Label lblAbout = new Label
+                {
+                    Text = "🌺 Kapamilya Serena for Windows v5.0.0 (Bayanihan • Magna Carta • Kapamilya)\n開発者・著作権者: 崎山真治 (Shinji Sakiyama) — 全盲のアカペラ・インディーズシンガーソングライター\n上下矢印キーでリンクを選び Enter でブラウザを開きます（Escape で閉じる）：",
+                    Dock = DockStyle.Top,
+                    Height = 82,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    BackColor = Color.FromArgb(118, 30, 56),
+                    ForeColor = Color.FromArgb(255, 230, 140),
+                    Font = new Font("Yu Gothic UI", 10.8f, FontStyle.Bold)
+                };
+
+                ListBox lstLinks = new ListBox
+                {
+                    Dock = DockStyle.Fill,
+                    BackColor = Color.FromArgb(22, 28, 46),
+                    ForeColor = Color.White,
+                    Font = new Font("Yu Gothic UI", 12.0f, FontStyle.Bold),
+                    IntegralHeight = false
+                };
+
+                string[] linkLabels = new string[]
+                {
+                    "1. 🌐 公式ポータルサイト (https://kapamilya.gitlab.io/)",
+                    "2. ▶️ YouTube 公式チャンネル (https://www.youtube.com/@mate_sachi)",
+                    "3. 🎧 YouTube Music で聴く (Shinji Sakiyama)",
+                    "4. 🎵 Spotify で聴く (Shinji Sakiyama)",
+                    "5. 🎶 Amazon Music で聴く (Shinji Sakiyama)",
+                    "6. 🍎 Apple Music で聴く (Shinji Sakiyama)"
+                };
+
+                string[] linkUrls = new string[]
+                {
+                    "https://kapamilya.gitlab.io/",
+                    "https://www.youtube.com/@mate_sachi",
+                    "https://music.youtube.com/channel/UCcGlNKi4PILBbgWYbpGTO2A",
+                    "https://open.spotify.com/artist/6pS4jqJo9ZW5aKZ2wunsQa",
+                    "https://music.amazon.co.jp/search/Shinji+Sakiyama",
+                    "https://music.apple.com/jp/artist/shinji-sakiyama/6785027836"
+                };
+
+                lstLinks.Items.AddRange(linkLabels);
+                lstLinks.SelectedIndex = 0;
+
+                lstLinks.SelectedIndexChanged += (s, e) =>
+                {
+                    if (lstLinks.SelectedItem != null)
+                    {
+                        SpeakMultilingualForce(lstLinks.SelectedItem.ToString(), interrupt: true);
+                    }
+                };
+
+                Action openSelectedLink = () =>
+                {
+                    int idx = lstLinks.SelectedIndex;
+                    if (idx >= 0 && idx < linkUrls.Length)
+                    {
+                        string url = linkUrls[idx];
+                        SpeakMultilingualForce(linkLabels[idx] + " をブラウザで開きます。", interrupt: true);
+                        try
+                        {
+                            using (Process p = Process.Start(url)) { }
+                        }
+                        catch { }
+                    }
+                };
+
+                lstLinks.KeyDown += (s, e) =>
+                {
+                    if (e.KeyCode == Keys.Enter)
+                    {
+                        e.SuppressKeyPress = true;
+                        openSelectedLink();
+                    }
+                    else if (e.KeyCode == Keys.Escape)
+                    {
+                        e.SuppressKeyPress = true;
+                        dlg.Close();
+                    }
+                };
+                lstLinks.DoubleClick += (s, e) => openSelectedLink();
+
+                dlg.Controls.Add(lstLinks);
+                dlg.Controls.Add(lblAbout);
+
+                dlg.Shown += (s, e) =>
+                {
+                    lstLinks.Focus();
+                    SpeakMultilingualForce("About Kapamilya Serena および 崎山真治 公式ポータル・音楽配信リンク一覧を開きました。上下矢印キーで6つのリンクから選び、エンターキーで開けます。1番：" + linkLabels[0], interrupt: true);
+                };
+
                 dlg.Show();
                 dlg.Activate();
             }
