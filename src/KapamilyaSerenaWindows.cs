@@ -1359,23 +1359,33 @@ namespace KapamilyaSerenaWindows
                     }
 
                     // 4. Focus Mode (文字入力欄) & Universal IME Handling:
-                    //    - Left / Right Arrow単体: 1文字読み＋漢字詳細読み
-                    //    - Up / Down Arrow単体: 行移動（1行読み）またはIME変換候補移動読み
-                    //    - Space / 変換キー: IME変換候補＋漢字詳細読み
+                    //    - Left / Right / Shift+Left / Shift+Right: 1文字読み＋漢字詳細読み、またはIME文節移動・文節長調整読み
+                    //    - Up / Down / Tab / Space / 変換(0x1C) / 無変換(0x1D) / F6〜F10: IME変換候補・カナ英数変換＋漢字詳細読み
                     //    - Enterキー: IME確定文字列をそのまま読み上げ！
                     if (!ctrl && (key == Keys.Left || key == Keys.Right))
                     {
+                        bool isShiftClauseResize = shift;
                         ThreadPool.QueueUserWorkItem(_ =>
                         {
-                            Thread.Sleep(45);
-                            ReadCaretCharacterWithKanjiDetail();
+                            Thread.Sleep(50);
+                            if (isShiftClauseResize && !string.IsNullOrWhiteSpace(GetImmStringFromActiveFocus(GCS_COMPSTR)))
+                            {
+                                CheckAndAnnounceImeCandidateOrLine(key);
+                            }
+                            else
+                            {
+                                ReadCaretCharacterWithKanjiDetail();
+                            }
                         });
                     }
-                    else if (!ctrl && !_isBrowseMode && (key == Keys.Up || key == Keys.Down || key == Keys.Space || vkCode == 0x1C))
+                    else if (!ctrl && !_isBrowseMode && (
+                        key == Keys.Up || key == Keys.Down || key == Keys.Space || key == Keys.Tab ||
+                        vkCode == 0x1C || vkCode == 0x1D ||
+                        (key >= Keys.F6 && key <= Keys.F10)))
                     {
                         ThreadPool.QueueUserWorkItem(_ =>
                         {
-                            Thread.Sleep(55);
+                            Thread.Sleep(60);
                             CheckAndAnnounceImeCandidateOrLine(key);
                         });
                     }
@@ -1695,15 +1705,101 @@ namespace KapamilyaSerenaWindows
             catch { }
         }
 
+        private string GetImmActiveTargetClauseOrComp(out int cursorPos)
+        {
+            cursorPos = -1;
+            try
+            {
+                uint tid;
+                IntPtr hwnd = GetActiveFocusedOrCaretHwnd(out tid);
+                if (hwnd == IntPtr.Zero) return "";
+                IntPtr hIMC = ImmGetContext(hwnd);
+                if (hIMC == IntPtr.Zero) return "";
+                try
+                {
+                    // 1. Get composition string (GCS_COMPSTR = 0x0008)
+                    string comp = "";
+                    int byteLen = ImmGetCompositionStringW(hIMC, GCS_COMPSTR, null, 0);
+                    if (byteLen > 0 && byteLen < 4096)
+                    {
+                        byte[] buf = new byte[byteLen];
+                        int copied = ImmGetCompositionStringW(hIMC, GCS_COMPSTR, buf, (uint)byteLen);
+                        if (copied > 0)
+                        {
+                            comp = Encoding.Unicode.GetString(buf, 0, copied).TrimEnd('\0').Trim();
+                        }
+                    }
+                    if (string.IsNullOrEmpty(comp)) return "";
+
+                    // 2. Get IME cursor position (GCS_CURSORPOS = 0x0080)
+                    int cPos = ImmGetCompositionStringW(hIMC, 0x0080, null, 0);
+                    if (cPos >= 0 && cPos <= comp.Length) cursorPos = cPos;
+
+                    // 3. Get attribute array (GCS_COMPATTR = 0x0010) to isolate active target clause
+                    //    ATTR_TARGET_CONVERTED = 0x01, ATTR_TARGET_NOTCONVERTED = 0x03
+                    int attrLen = ImmGetCompositionStringW(hIMC, 0x0010, null, 0);
+                    if (attrLen > 0 && attrLen <= 4096)
+                    {
+                        byte[] attrBuf = new byte[attrLen];
+                        int attrCopied = ImmGetCompositionStringW(hIMC, 0x0010, attrBuf, (uint)attrLen);
+                        if (attrCopied > 0)
+                        {
+                            int count = Math.Min(comp.Length, attrCopied);
+                            int startIdx = -1;
+                            int endIdx = -1;
+                            for (int i = 0; i < count; i++)
+                            {
+                                byte a = attrBuf[i];
+                                if (a == 0x01 || a == 0x03)
+                                {
+                                    if (startIdx < 0) startIdx = i;
+                                    endIdx = i;
+                                }
+                                else if (startIdx >= 0)
+                                {
+                                    break;
+                                }
+                            }
+                            if (startIdx >= 0 && endIdx >= startIdx)
+                            {
+                                string targetClause = comp.Substring(startIdx, endIdx - startIdx + 1).Trim();
+                                if (!string.IsNullOrEmpty(targetClause)) return targetClause;
+                            }
+                        }
+                    }
+                    return comp;
+                }
+                finally
+                {
+                    ImmReleaseContext(hwnd, hIMC);
+                }
+            }
+            catch { }
+            return "";
+        }
+
         private void ReadCaretCharacterWithKanjiDetail()
         {
             try
             {
-                // 1. If IME composition is active while moving Left/Right inside uncommitted text
+                // 1. If IME composition is active while moving Left/Right inside uncommitted text or clauses
+                int imeCursorPos;
+                string immTarget = GetImmActiveTargetClauseOrComp(out imeCursorPos);
                 string immComp = GetImmStringFromActiveFocus(GCS_COMPSTR);
-                if (!string.IsNullOrWhiteSpace(immComp) && immComp.Length == 1)
+                if (!string.IsNullOrWhiteSpace(immComp))
                 {
-                    SpeakMultilingual(GetCharacterDetailedReading(immComp[0]), interrupt: true);
+                    if (immTarget.Length < immComp.Length && !string.IsNullOrWhiteSpace(immTarget))
+                    {
+                        string clauseDetail = ExplainWordKanjiDetail(immTarget);
+                        SpeakMultilingual("文節: " + immTarget + "、" + clauseDetail, interrupt: true);
+                        return;
+                    }
+                    if (imeCursorPos >= 0 && imeCursorPos < immComp.Length)
+                    {
+                        SpeakMultilingual(GetCharacterDetailedReading(immComp[imeCursorPos]), interrupt: true);
+                        return;
+                    }
+                    SpeakMultilingual(ExplainWordKanjiDetail(immComp), interrupt: true);
                     return;
                 }
 
@@ -1759,36 +1855,50 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
-                // Check Windows 10/11 Modern IME Candidate Window (InputMethodCandidateWindow / CoreInput)
-                IntPtr candWnd = FindWindow("Windows.UI.Core.CoreWindow", null);
-                if (candWnd != IntPtr.Zero)
+                // Check Windows 10/11 Modern IME Candidate Window (InputMethodCandidateWindow / CoreInput / GoogleIMEJa / ATOK)
+                string[] candidateWindowClasses = new string[]
                 {
-                    AutomationElement candRoot = AutomationElement.FromHandle(candWnd);
-                    if (candRoot != null)
+                    "Windows.UI.Core.CoreWindow",
+                    "Microsoft.UI.Content.PopupWindowSiteBridge",
+                    "IME_CandWindow",
+                    "CandidateWindow"
+                };
+                foreach (string clsName in candidateWindowClasses)
+                {
+                    IntPtr candWnd = IntPtr.Zero;
+                    while ((candWnd = FindWindowEx(IntPtr.Zero, candWnd, clsName, null)) != IntPtr.Zero)
                     {
-                        AutomationElementCollection items = candRoot.FindAll(
-                            TreeScope.Descendants,
-                            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
-                        if (items != null)
+                        try
                         {
-                            for (int i = 0; i < Math.Min(items.Count, 30); i++)
+                            AutomationElement candRoot = AutomationElement.FromHandle(candWnd);
+                            if (candRoot != null)
                             {
-                                try
+                                AutomationElementCollection items = candRoot.FindAll(
+                                    TreeScope.Descendants,
+                                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
+                                if (items != null)
                                 {
-                                    AutomationElement item = items[i];
-                                    object selObj;
-                                    if (item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out selObj))
+                                    for (int i = 0; i < Math.Min(items.Count, 35); i++)
                                     {
-                                        if (((SelectionItemPattern)selObj).Current.IsSelected)
+                                        try
                                         {
-                                            string nm = (item.Current.Name ?? "").Trim();
-                                            if (!string.IsNullOrEmpty(nm)) return nm;
+                                            AutomationElement item = items[i];
+                                            object selObj;
+                                            if (item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out selObj))
+                                            {
+                                                if (((SelectionItemPattern)selObj).Current.IsSelected)
+                                                {
+                                                    string nm = (item.Current.Name ?? "").Trim();
+                                                    if (!string.IsNullOrEmpty(nm)) return nm;
+                                                }
+                                            }
                                         }
+                                        catch { }
                                     }
                                 }
-                                catch { }
                             }
                         }
+                        catch { }
                     }
                 }
             }
@@ -1800,18 +1910,23 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
-                // 1. Check Spacebar / Convert key or Up/Down in IME conversion (imm32 GCS_COMPSTR + UIA Candidate Window)
+                // 1. Check Spacebar / Convert / NonConvert / Tab / F6-F10 / Shift+Arrow / Up/Down in IME conversion
                 string uiaCand = TryGetModernUiaImeCandidateSelection();
-                string immComp = GetImmStringFromActiveFocus(GCS_COMPSTR);
+                int imeCursor;
+                string immTarget = GetImmActiveTargetClauseOrComp(out imeCursor);
+                string immComp = !string.IsNullOrEmpty(immTarget) ? immTarget : GetImmStringFromActiveFocus(GCS_COMPSTR);
 
                 AutomationElement focused = AutomationElement.FocusedElement;
                 string focusedName = (focused != null ? (focused.Current.Name ?? "") : "").Trim();
                 string focusedCls = (focused != null ? (focused.Current.ClassName ?? "") : "").ToLowerInvariant();
                 bool isFocusedCandidatePopup = focusedCls.Contains("candidate") || focusedCls.Contains("ime") || focusedCls.Contains("popup");
 
+                bool isImeConversionKey = (key == Keys.Space || key == Keys.Tab || (int)key == 0x1C || (int)key == 0x1D ||
+                                           (key >= Keys.F6 && key <= Keys.F10) || key == Keys.Left || key == Keys.Right);
+
                 string activeCandidate = !string.IsNullOrEmpty(uiaCand) ? uiaCand :
                                          (isFocusedCandidatePopup && !string.IsNullOrEmpty(focusedName)) ? focusedName :
-                                         ((key == Keys.Space || (int)key == 0x1C) && !string.IsNullOrEmpty(immComp)) ? immComp : "";
+                                         (isImeConversionKey && !string.IsNullOrEmpty(immComp)) ? immComp : "";
 
                 if (!string.IsNullOrEmpty(activeCandidate))
                 {
@@ -5461,6 +5576,8 @@ namespace KapamilyaSerenaWindows
         // ====================================================================
         private AutomationElement _navigatorObject = null;
 
+        private bool _wasInSecureDesktopWinlogon = false;
+
         public static string GetActiveInputDesktopName()
         {
             IntPtr hDesk = IntPtr.Zero;
@@ -5476,6 +5593,17 @@ namespace KapamilyaSerenaWindows
                         string name = sb.ToString().Trim();
                         if (!string.IsNullOrEmpty(name)) return name;
                     }
+                }
+                else
+                {
+                    int err = Marshal.GetLastWin32Error();
+                    // ERROR_ACCESS_DENIED (5) when querying input desktop from user session means Winlogon (Secure Desktop) is active!
+                    if (err == 5) return "Winlogon";
+                }
+
+                if (Process.GetProcessesByName("consent").Length > 0)
+                {
+                    return "Winlogon";
                 }
             }
             catch { }
@@ -5846,11 +5974,49 @@ namespace KapamilyaSerenaWindows
             try
             {
                 string deskName = GetActiveInputDesktopName();
-                bool isWinlogon = string.Equals(deskName, "Winlogon", StringComparison.OrdinalIgnoreCase);
+                bool isConsentActive = false;
+                bool isCredBrokerActive = false;
+                bool isLogonUiActive = false;
+                try
+                {
+                    isConsentActive = Process.GetProcessesByName("consent").Length > 0;
+                    isCredBrokerActive = Process.GetProcessesByName("CredentialUIBroker").Length > 0;
+                    isLogonUiActive = Process.GetProcessesByName("LogonUI").Length > 0;
+                }
+                catch { }
+
+                bool isWinlogon = string.Equals(deskName, "Winlogon", StringComparison.OrdinalIgnoreCase) || isConsentActive;
 
                 if (isWinlogon)
                 {
-                    SpeakMultilingual("セキュアデスクトップ（Winlogon / UAC ユーザーアカウント制御、または Windows セキュリティ認証画面）がアクティブです。Alt+Y で「はい（許可）」、Alt+N または Escape で「いいえ（キャンセル）」を選択できます。", interrupt: true);
+                    _wasInSecureDesktopWinlogon = true;
+                    if (isConsentActive)
+                    {
+                        SpeakMultilingual("セキュアデスクトップ（UAC ユーザーアカウント制御の確認画面）がアクティブです。Alt+Y または 左右矢印とEnter で「はい（許可）」、Alt+N または Escape で「いいえ（キャンセル）」を選択できます。", interrupt: true);
+                    }
+                    else if (isCredBrokerActive)
+                    {
+                        SpeakMultilingual("セキュアデスクトップ（Windows セキュリティ認証・PIN入力画面）がアクティブです。PINコードを入力してEnterを押すか、Escapeでキャンセルできます。", interrupt: true);
+                    }
+                    else if (isLogonUiActive)
+                    {
+                        SpeakMultilingual("セキュアデスクトップ（Winlogon サインイン・ロック画面）がアクティブです。PINまたはパスワードを入力してサインインしてください。", interrupt: true);
+                    }
+                    else
+                    {
+                        SpeakMultilingual("セキュアデスクトップ（Winlogon / UAC ユーザーアカウント制御、または Windows セキュリティ認証画面）がアクティブです。Alt+Y で「はい（許可）」、Alt+N または Escape で「いいえ（キャンセル）」を選択できます。", interrupt: true);
+                    }
+                    return;
+                }
+
+                if (triggeredBySwitch && _wasInSecureDesktopWinlogon)
+                {
+                    _wasInSecureDesktopWinlogon = false;
+                    IntPtr fgNow = GetForegroundWindow();
+                    StringBuilder sbNow = new StringBuilder(512);
+                    if (fgNow != IntPtr.Zero) GetWindowText(fgNow, sbNow, sbNow.Capacity);
+                    string fgTitle = sbNow.ToString().Trim();
+                    SpeakMultilingual("通常デスクトップへ戻りました。" + (!string.IsNullOrEmpty(fgTitle) ? "現在のウィンドウ: " + fgTitle : ""), interrupt: true);
                     return;
                 }
 
