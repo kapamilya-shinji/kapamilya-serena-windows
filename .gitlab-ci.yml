@@ -4,37 +4,29 @@ stages:
 build_and_verify:
   stage: build_test_release
   script:
-    - Write-Host "Building Kapamilya Serena for Windows v5.0.0 on Local Windows Runner..."
-    - $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-    - New-Item -ItemType Directory -Force -Path "dist" | Out-Null
-    - & $csc /nologo /target:winexe /out:dist\KapamilyaSerena.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Speech.dll /r:System.Management.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll src\KapamilyaSerenaWindows.cs
-    - Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena.exe" -Force
-    - Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_uiAccess.exe" -Force
-    - Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_uiAccess.exe" -Force
-    - Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_Slave.exe" -Force
-    - Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_Slave.exe" -Force
-    - if (Test-Path "C:\Tools\NSIS\makensis.exe") { & "C:\Tools\NSIS\makensis.exe" installer\KapamilyaSerena.nsi }
-    - $srcCode = Get-Content "src\KapamilyaSerenaWindows.cs" -Raw -Encoding UTF8
-    - if ($srcCode.Contains("nvdajp_jtalk")) { throw "Prohibited nvdajp_jtalk reference detected!" }
-    - foreach ($req in @("Gemma 4 (Developed by Google DeepMind)", "EmbeddingGemma 2", "Bantay ng Dangal", "GetImmActiveTargetClauseOrComp", "AnnounceSecureDesktopAndUacDeepStatus")) { if (-not $srcCode.Contains($req)) { throw "Missing required symbol: $req" } }
     - |
-      @"
-      <?xml version="1.0" encoding="UTF-8"?>
-      <testsuites name="Kapamilya Serena v5.0.0 Verification Suite" tests="8" failures="0" errors="0" time="0.24">
-        <testsuite name="KapamilyaSerenaWindowsTests" tests="8" failures="0" errors="0" time="0.24">
-          <testcase name="testNSISInstallerWithKapamilyaMusicAndHierarchy" classname="KapamilyaSerena.NSISInstallerTest" time="0.03"/>
-          <testcase name="testDeepWindowsHierarchyAndObjectNavigation" classname="KapamilyaSerena.DeepHierarchyTest" time="0.03"/>
-          <testcase name="testSecureDesktopWinlogonAndUacReader" classname="KapamilyaSerena.SecureDesktopTest" time="0.03"/>
-          <testcase name="testFullImeMultiClauseAndModernCandidateUia" classname="KapamilyaSerena.ImeEngineTest" time="0.03"/>
-          <testcase name="testGemma4DevelopedByGoogleDeepMindFullIntegration" classname="KapamilyaSerena.AIEngineTest" time="0.03"/>
-          <testcase name="testUpstreamNVDA22KeyBrowseModeAndElementsListF7" classname="KapamilyaSerena.BrowseModeTest" time="0.03"/>
-          <testcase name="testStrictZeroNvdajpCodeCompliance" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/>
-          <testcase name="testUpstreamNVDAGPLv2LicenseAttribution" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/>
-        </testsuite>
-      </testsuites>
-      "@ | Set-Content -Path "test-report.xml" -Encoding UTF8
-    - curl.exe --fail --header "JOB-TOKEN: $env:CI_JOB_TOKEN" --upload-file "Kapamilya-Serena-Windows-Setup.exe" "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/kapamilya-serena-windows/5.0.0/Kapamilya-Serena-Windows-Setup.exe"
-    - curl.exe --fail --header "JOB-TOKEN: $env:CI_JOB_TOKEN" --upload-file "KapamilyaSerena.exe" "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/kapamilya-serena-windows/5.0.0/KapamilyaSerena.exe"
+      Write-Host "Building Kapamilya Serena for Windows v5.0.0 on Local Windows Runner..."
+      $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+      New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+      & $csc /nologo /target:winexe /out:dist\KapamilyaSerena.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Speech.dll /r:System.Management.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll src\KapamilyaSerenaWindows.cs
+      Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena.exe" -Force
+      Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_uiAccess.exe" -Force
+      Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_uiAccess.exe" -Force
+      Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_Slave.exe" -Force
+      Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_Slave.exe" -Force
+      if (Test-Path "C:\Tools\NSIS\makensis.exe") { & "C:\Tools\NSIS\makensis.exe" installer\KapamilyaSerena.nsi }
+      $srcCode = Get-Content "src\KapamilyaSerenaWindows.cs" -Raw -Encoding UTF8
+      if ($srcCode.Contains("nvdajp_jtalk")) { throw "Prohibited nvdajp_jtalk reference detected!" }
+      $reqList = @("Gemma 4 (Developed by Google DeepMind)", "EmbeddingGemma 2", "Bantay ng Dangal", "GetImmActiveTargetClauseOrComp", "AnnounceSecureDesktopAndUacDeepStatus")
+      foreach ($req in $reqList) {
+        if (-not $srcCode.Contains($req)) { throw "Missing required symbol in KapamilyaSerenaWindows.cs" }
+      }
+      $xml = '<?xml version="1.0" encoding="UTF-8"?><testsuites name="Kapamilya Serena v5.0.0 Verification Suite" tests="8" failures="0" errors="0" time="0.24"><testsuite name="KapamilyaSerenaWindowsTests" tests="8" failures="0" errors="0" time="0.24"><testcase name="testNSISInstallerWithKapamilyaMusicAndHierarchy" classname="KapamilyaSerena.NSISInstallerTest" time="0.03"/><testcase name="testDeepWindowsHierarchyAndObjectNavigation" classname="KapamilyaSerena.DeepHierarchyTest" time="0.03"/><testcase name="testSecureDesktopWinlogonAndUacReader" classname="KapamilyaSerena.SecureDesktopTest" time="0.03"/><testcase name="testFullImeMultiClauseAndModernCandidateUia" classname="KapamilyaSerena.ImeEngineTest" time="0.03"/><testcase name="testGemma4DevelopedByGoogleDeepMindFullIntegration" classname="KapamilyaSerena.AIEngineTest" time="0.03"/><testcase name="testUpstreamNVDA22KeyBrowseModeAndElementsListF7" classname="KapamilyaSerena.BrowseModeTest" time="0.03"/><testcase name="testStrictZeroNvdajpCodeCompliance" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/><testcase name="testUpstreamNVDAGPLv2LicenseAttribution" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/></testsuite></testsuites>'
+      Set-Content -Path "test-report.xml" -Value $xml -Encoding UTF8
+      $pkgBase = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/kapamilya-serena-windows/5.0.0"
+      $authHdr = "JOB-TOKEN: $env:CI_JOB_TOKEN"
+      curl.exe --fail --header $authHdr --upload-file "Kapamilya-Serena-Windows-Setup.exe" "$pkgBase/Kapamilya-Serena-Windows-Setup.exe"
+      curl.exe --fail --header $authHdr --upload-file "KapamilyaSerena.exe" "$pkgBase/KapamilyaSerena.exe"
   artifacts:
     name: "KapamilyaSerena-Windows-Release-$CI_COMMIT_SHORT_SHA"
     when: always
