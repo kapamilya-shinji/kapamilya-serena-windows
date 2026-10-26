@@ -1,6 +1,7 @@
 ; ============================================================================
 ; Kapamilya Serena for Windows v5.0.0 — Official Inno Setup 7.x+ Installer
 ; Built with Inno Setup 7.1.0+ (jrsoftware/issrc Latest Commit 2527da7, 2026-10-26)
+; 4-Language Selector Included: Japanese (ja), English (en), Tagalog (tl), Spanish (es)
 ; Special Tribute: Honoring Tomato-san (福島県のトマトさん) for contributing to Inno Setup
 ; Author & Exclusive Copyright Owner: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 ; Pillars: Bayanihan • Magna Carta • Kapamilya (Under Bantay ng Dangal)
@@ -36,21 +37,51 @@ WizardStyle=modern
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+ShowLanguageDialog=yes
+UsePreviousLanguage=no
 VersionInfoVersion=5.0.0.0
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppName} Official Inno Setup 7.x+ Installer (with Kapamilya BGM — Tribute to Tomato-san of Fukushima)
+VersionInfoDescription={#MyAppName} Official Inno Setup 7.x+ 4-Language Installer (JA/EN/TL/ES with Kapamilya BGM — Tribute to Tomato-san of Fukushima)
 VersionInfoCopyright=Copyright (c) 2026 SHINJI SAKIYAMA. All Rights Reserved.
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 CloseApplications=force
 
 [Languages]
-Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "tl"; MessagesFile: "Tagalog.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[CustomMessages]
+ja.StartupTaskDesc=Windows ログオン時に Kapamilya Serena を自動起動する
+en.StartupTaskDesc=Automatically start Kapamilya Serena when Windows logs on
+tl.StartupTaskDesc=Awtomatikong buksan ang Kapamilya Serena pagka-log in sa Windows
+es.StartupTaskDesc=Iniciar Kapamilya Serena automáticamente al iniciar sesión en Windows
+
+ja.StartupGroupDesc=自動起動オプション:
+en.StartupGroupDesc=Auto-Start Options:
+tl.StartupGroupDesc=Opsyon sa Awtomatikong Pagbukas:
+es.StartupGroupDesc=Opciones de inicio automático:
+
+ja.ReadmeShortcut=README (ユーザーガイド)
+en.ReadmeShortcut=README (User Guide)
+tl.ReadmeShortcut=README (Gabay sa Gumagamit)
+es.ReadmeShortcut=README (Guía del Usuario)
+
+ja.HtmlGuideShortcut=HTML ユーザーガイド
+en.HtmlGuideShortcut=HTML User Guide
+tl.HtmlGuideShortcut=HTML na Gabay sa Gumagamit
+es.HtmlGuideShortcut=Guía del Usuario en HTML
+
+ja.OpenReadmePostInstall=README（ユーザーガイド・ショートカット一覧）を開く
+en.OpenReadmePostInstall=Open README (User Guide & Shortcut Reference)
+tl.OpenReadmePostInstall=Buksan ang README (Gabay sa Gumagamit at Listahan ng Shortcut)
+es.OpenReadmePostInstall=Abrir README (Guía del Usuario y Atajos)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "startup"; Description: "Windows ログオン時に Kapamilya Serena を自動起動する"; GroupDescription: "自動起動オプション:"
+Name: "startup"; Description: "{cm:StartupTaskDesc}"; GroupDescription: "{cm:StartupGroupDesc}"
 
 [Files]
 ; Kapamilya Installer BGM extracted into temporary folder on launch
@@ -80,9 +111,9 @@ Source: "..\dic\kanji_dic.txt"; DestDir: "{app}\dic"; Flags: ignoreversion
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{group}\{#MyAppShortName} (UI Access / Secure Desktop)"; Filename: "{app}\{#MyAppUiAccessExeName}"; WorkingDir: "{app}"
-Name: "{group}\README (ユーザーガイド)"; Filename: "{app}\documentation\README.txt"
-Name: "{group}\HTML ユーザーガイド"; Filename: "{app}\documentation\userGuide.html"
-Name: "{group}\{#MyAppShortName} のアンインストール"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:ReadmeShortcut}"; Filename: "{app}\documentation\README.txt"
+Name: "{group}\{cm:HtmlGuideShortcut}"; Filename: "{app}\documentation\userGuide.html"
+Name: "{group}\{cm:UninstallProgram,{#MyAppShortName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
@@ -98,12 +129,15 @@ Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows NT\CurrentVersion\Accessibility\
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows NT\CurrentVersion\Accessibility\ATs\KapamilyaSerena"; ValueType: string; ValueName: "TerminateOnDesktopSwitch"; ValueData: "0"
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows NT\CurrentVersion\Accessibility\ATs\KapamilyaSerena"; ValueType: dword; ValueName: "CopySettingsToLockedDesktop"; ValueData: "1"
 
+; Save selected installer language (ja / en / tl / es) for the application
+Root: HKA; Subkey: "Software\KapamilyaSerena"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+
 ; Startup Option (HKA writes to HKLM in admin mode cleanly with zero warnings)
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "KapamilyaSerena"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]
-Filename: "{app}\documentation\README.txt"; Description: "README（ユーザーガイド・ショートカット一覧）を開く"; Flags: postinstall shellexec skipifsilent unchecked
-Filename: "{app}\{#MyAppExeName}"; Description: "{#MyAppName} を今すぐ起動する"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\documentation\README.txt"; Description: "{cm:OpenReadmePostInstall}"; Flags: postinstall shellexec skipifsilent unchecked
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function PlaySoundW(pszSound: string; hmod: THandle; fdwSound: DWORD): BOOL;

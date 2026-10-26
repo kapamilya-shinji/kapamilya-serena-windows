@@ -9,7 +9,7 @@ build_and_verify:
       $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
       $wpf = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF"
       New-Item -ItemType Directory -Force -Path "dist" | Out-Null
-      & $csc /nologo /target:winexe /out:dist\KapamilyaSerena.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$wpf\System.Speech.dll" /r:System.Management.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" src\KapamilyaSerenaWindows.cs
+      & $csc /nologo /target:winexe /out:dist\KapamilyaSerena.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$wpf\System.Speech.dll" /r:System.Management.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" src\KapamilyaSerenaWindows.cs
       Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena.exe" -Force
       Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_uiAccess.exe" -Force
       Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_uiAccess.exe" -Force

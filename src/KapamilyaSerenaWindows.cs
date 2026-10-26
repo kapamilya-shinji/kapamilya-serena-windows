@@ -823,12 +823,42 @@ namespace KapamilyaSerenaWindows
             {
                 Text = string.Format("状態: ブラウズモード稼働中 ({0} | Gemma 4 AI + 本家NVDA全22単キーナビ + 漢字辞書 {1}字)", GetWindowsEditionDescription(), _kanjiDic.Count),
                 AutoSize = false,
-                Width = 780,
+                Width = 540,
                 Height = 34,
                 Location = new Point(20, 10),
                 ForeColor = Color.FromArgb(120, 255, 180),
                 Font = new Font("Yu Gothic UI", 10.2f, FontStyle.Bold)
             };
+
+            ComboBox cmbUiLang = new ComboBox
+            {
+                Location = new Point(570, 8),
+                Width = 190,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                BackColor = Color.FromArgb(28, 36, 54),
+                ForeColor = Color.White,
+                AccessibleName = "UI Language Selector / 表示言語切り替え (JP / EN / TL / ES)"
+            };
+            cmbUiLang.Items.AddRange(new object[] {
+                "🌐 日本語 (JP)",
+                "🌐 English (EN)",
+                "🌐 Tagalog (TL)",
+                "🌐 Español (ES)"
+            });
+            string initUiLang = "ja";
+            try
+            {
+                using (RegistryKey rk = Registry.LocalMachine.OpenSubKey(@"Software\KapamilyaSerena"))
+                {
+                    if (rk != null)
+                    {
+                        string v = Convert.ToString(rk.GetValue("Language", "ja"));
+                        if (!string.IsNullOrEmpty(v)) initUiLang = v.ToLowerInvariant();
+                    }
+                }
+            }
+            catch { }
+            cmbUiLang.SelectedIndex = initUiLang == "en" ? 1 : (initUiLang == "tl" ? 2 : (initUiLang == "es" ? 3 : 0));
 
             _lblLastSpoken = new Label
             {
@@ -1086,7 +1116,102 @@ namespace KapamilyaSerenaWindows
                 SpeakMultilingual("変換キーの Kapamilya 修飾キー設定: " + (_modUseHenkan ? "オン" : "オフ"), interrupt: true);
             };
 
+            Action<int, bool> applyUiLang = (idx, speakNow) =>
+            {
+                if (idx == 1)
+                {
+                    lblEngine.Text = "Speech Engine Mode (Ctrl+Shift+V):";
+                    lblUnicode.Text = "Unicode Auto-Router (Ctrl+Shift+U):";
+                    lblDialect.Text = "7-Dialect English & Taglish (Ctrl+Shift+E):";
+                    _chkKeyEcho.Text = "Enable Key Echo & Auto Detailed Kanji Explanation on Arrows/IME";
+                    _chkMouseExplore.Text = "Enable Spatial Position & Mouse/Touch Cropped Image AI Explanation";
+                    _chkDeafblindMode.Text = "🦻 Deafblind Clear Slow Mode (Ctrl+Shift+D) — 0.78x Clear Rate";
+                    btnKanji.Text = "📖 Detailed Kanji Reading (Ctrl+Shift+K)";
+                    btnSummary.Text = "💡 AI Smart Screen Summary (Ctrl+Shift+Space)";
+                    btnImageDesc.Text = "🖼️ Cursor/Touch Image AI Description (Ctrl+Shift+I)";
+                    btnReadAll.Text = "📜 Read Entire Window (Ctrl+Shift+R)";
+                    btnModeToggle.Text = "🔀 Browse / Focus Mode Toggle (Ctrl+Shift+M)";
+                    btnAutoUpdate.Text = "🔄 Auto-Update from GitLab (Ctrl+Shift+A)";
+                    btnStatus.Text = "📊 Time, Battery & Status (Ctrl+Shift+T)";
+                    btnQuit.Text = "🚪 Speak Farewell & Quit (Ctrl+Shift+Q)";
+                    btnGemmaKausap.Text = "🧠 Gemma 4 AI Kausap Dialog (Ctrl+Shift+G)";
+                    btnElemList.Text = "📋 Elements List: Headings/Links (Ctrl+Shift+F7)";
+                    btnNextGenSuite.Text = "🚀 Next-Gen AI Suite (Ctrl+Shift+N)";
+                    btnKapamilyaMenu.Text = "🌺 Kapamilya Menu (Muhenkan+K / Insert+K)";
+                    if (speakNow) SpeakMultilingual("Language switched to English.", interrupt: true);
+                }
+                else if (idx == 2)
+                {
+                    lblEngine.Text = "Mode ng Boses (Ctrl+Shift+V):";
+                    lblUnicode.Text = "Unicode Multilingual Router (Ctrl+Shift+U):";
+                    lblDialect.Text = "7-Dialect English at Taglish (Ctrl+Shift+E):";
+                    _chkKeyEcho.Text = "I-enable ang Key Echo at Detalyadong Paliwanag ng Kanji sa Arrow/IME";
+                    _chkMouseExplore.Text = "I-enable ang Posisyon sa Screen at AI Paliwanag ng Larawan";
+                    _chkDeafblindMode.Text = "🦻 Deafblind Malinaw at Mabagal na Mode (Ctrl+Shift+D)";
+                    btnKanji.Text = "📖 Detalyadong Pagbasa ng Kanji (Ctrl+Shift+K)";
+                    btnSummary.Text = "💡 AI Buod ng Screen (Ctrl+Shift+Space)";
+                    btnImageDesc.Text = "🖼️ AI Paliwanag ng Larawan (Ctrl+Shift+I)";
+                    btnReadAll.Text = "📜 Basahin ang Buong Window (Ctrl+Shift+R)";
+                    btnModeToggle.Text = "🔀 Lipat Browse / Focus Mode (Ctrl+Shift+M)";
+                    btnAutoUpdate.Text = "🔄 Auto-Update mula sa GitLab (Ctrl+Shift+A)";
+                    btnStatus.Text = "📊 Oras, Baterya at Katayuan (Ctrl+Shift+T)";
+                    btnQuit.Text = "🚪 Pagbati sa Pagtatapos at Isara (Ctrl+Shift+Q)";
+                    btnGemmaKausap.Text = "🧠 Gemma 4 AI Kapamilya Kausap (Ctrl+Shift+G)";
+                    btnElemList.Text = "📋 Listahan ng Elemento (Ctrl+Shift+F7)";
+                    btnNextGenSuite.Text = "🚀 Next-Gen AI Suite (Ctrl+Shift+N)";
+                    btnKapamilyaMenu.Text = "🌺 Kapamilya Menu (Muhenkan+K / Insert+K)";
+                    if (speakNow) SpeakMultilingual("Napalitan ang wika sa Tagalog. Mabuhay, Kapamilya!", interrupt: true);
+                }
+                else if (idx == 3)
+                {
+                    lblEngine.Text = "Motor de Voz (Ctrl+Shift+V):";
+                    lblUnicode.Text = "Enrutador Multilingüe Unicode (Ctrl+Shift+U):";
+                    lblDialect.Text = "Inglés 7 Regiones y Taglish (Ctrl+Shift+E):";
+                    _chkKeyEcho.Text = "Activar Eco de Teclado y Explicación Detallada de Kanji";
+                    _chkMouseExplore.Text = "Activar Posición Espacial y Explicación IA de Imagen bajo Cursor";
+                    _chkDeafblindMode.Text = "🦻 Modo Claro y Pausado para Sordociegos (Ctrl+Shift+D)";
+                    btnKanji.Text = "📖 Lectura Detallada de Kanji (Ctrl+Shift+K)";
+                    btnSummary.Text = "💡 Resumen IA de Pantalla (Ctrl+Shift+Space)";
+                    btnImageDesc.Text = "🖼️ Descripción IA de Imagen (Ctrl+Shift+I)";
+                    btnReadAll.Text = "📜 Leer Toda la Ventana (Ctrl+Shift+R)";
+                    btnModeToggle.Text = "🔀 Cambiar Modo Exploración / Foco (Ctrl+Shift+M)";
+                    btnAutoUpdate.Text = "🔄 Actualizar desde GitLab (Ctrl+Shift+A)";
+                    btnStatus.Text = "📊 Hora, Batería y Estado (Ctrl+Shift+T)";
+                    btnQuit.Text = "🚪 Saludo de Despedida y Salir (Ctrl+Shift+Q)";
+                    btnGemmaKausap.Text = "🧠 Diálogo Gemma 4 IA (Ctrl+Shift+G)";
+                    btnElemList.Text = "📋 Lista de Elementos (Ctrl+Shift+F7)";
+                    btnNextGenSuite.Text = "🚀 Suite IA de Próxima Generación (Ctrl+Shift+N)";
+                    btnKapamilyaMenu.Text = "🌺 Menú Kapamilya (Muhenkan+K / Insert+K)";
+                    if (speakNow) SpeakMultilingual("Idioma cambiado a Español.", interrupt: true);
+                }
+                else
+                {
+                    lblEngine.Text = "音声エンジンモード (Ctrl+Shift+V):";
+                    lblUnicode.Text = "Unicode多言語ルーター (Ctrl+Shift+U):";
+                    lblDialect.Text = "7地域英語・タグリッシュ (Ctrl+Shift+E):";
+                    _chkKeyEcho.Text = "文字入力キーエコー ＆ 左右矢印・IME変換候補の自動「漢字詳細読み」を有効化";
+                    _chkMouseExplore.Text = "画面上の位置推測 ＆ マウス/タッチ指位置の要素・切り抜き画像AI自動解説を有効化";
+                    _chkDeafblindMode.Text = "🦻 盲ろう（デフブラインド）ゆっくり明瞭モード (Ctrl+Shift+D) — 盲ろう者の方が聞き取りやすい速度 (0.78倍)";
+                    btnKanji.Text = "📖 フォーカス文字の漢字詳細読み (Ctrl+Shift+K)";
+                    btnSummary.Text = "💡 AIスマート画面要約 (Ctrl+Shift+Space)";
+                    btnImageDesc.Text = "🖼️ 指/カーソル下の画像AI解説 (Ctrl+Shift+I)";
+                    btnReadAll.Text = "📜 ウィンドウ全文読み上げ (Ctrl+Shift+R)";
+                    btnModeToggle.Text = "🔀 ブラウズ / フォーカスモード切替 (Ctrl+Shift+M)";
+                    btnAutoUpdate.Text = "🔄 リポジトリから自動更新＆インストール (Ctrl+Shift+A)";
+                    btnStatus.Text = "📊 時刻・バッテリー・状態確認 (Ctrl+Shift+T)";
+                    btnQuit.Text = "🚪 終了挨拶をして停止 (Ctrl+Shift+Q)";
+                    btnGemmaKausap.Text = "🧠 Gemma 4 AI 対話・画面質問 (Ctrl+Shift+G)";
+                    btnElemList.Text = "📋 要素リスト: 見出し/リンク/ボタン (Ctrl+Shift+F7)";
+                    btnNextGenSuite.Text = "🚀 次世代AIスイート: 自律操作/詐欺検閲/タイムマシン/音波グラフ (Ctrl+Shift+N)";
+                    btnKapamilyaMenu.Text = "🌺 Kapamilya メニュー (無変換+K / Insert+K)";
+                    if (speakNow) SpeakMultilingual("言語を日本語に切り替えました。", interrupt: true);
+                }
+            };
+            cmbUiLang.SelectedIndexChanged += (s, e) => applyUiLang(cmbUiLang.SelectedIndex, true);
+            if (cmbUiLang.SelectedIndex > 0) applyUiLang(cmbUiLang.SelectedIndex, false);
+
             mainPanel.Controls.Add(_lblStatus);
+            mainPanel.Controls.Add(cmbUiLang);
             mainPanel.Controls.Add(_lblLastSpoken);
             mainPanel.Controls.Add(lblEngine);
             mainPanel.Controls.Add(_cmbEngine);
