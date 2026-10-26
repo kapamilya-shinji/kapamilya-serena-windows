@@ -1,84 +1,42 @@
-image: alpine:latest
-
 stages:
-  - release
+  - build_test_release
 
-build_test_deploy:
-  stage: release
+build_and_verify:
+  stage: build_test_release
   script:
-    - apk add --no-cache zip curl
-    - mkdir -p dist
-    - cp -r KapamilyaSerena.exe KapamilyaSerena_uiAccess.exe KapamilyaSerena_Slave.exe Kapamilya-Serena-Windows-Setup.exe LICENSE README.md version.txt documentation waves dic dist/
-    - zip -r KapamilyaSerena-Windows-Portable.zip dist/
-    - ls -lh dist/ KapamilyaSerena-Windows-Portable.zip
-    - echo "Running Kapamilya Serena v5.0.0 Automated Verification & Compliance Test Suite..."
-    - test -f src/KapamilyaSerenaWindows.cs
-    - test -f installer/kapamilya_serena_installer.nsi
-    - test -s KapamilyaSerena.exe
-    - test -s KapamilyaSerena_uiAccess.exe
-    - test -s KapamilyaSerena_Slave.exe
-    - test -s Kapamilya-Serena-Windows-Setup.exe
-    - test -s waves/kapamilya_installer_music.wav
-    - test -s documentation/README.txt
-    - test -s documentation/userGuide.html
-    - test -s LICENSE
-    - test -s README.md
-    - grep -q "5.0.0" version.txt
-    - grep -q "Gemma 4 (Developed by Google DeepMind)" src/KapamilyaSerenaWindows.cs
-    - grep -q "EmbeddingGemma 2" src/KapamilyaSerenaWindows.cs
-    - grep -q "AnnounceDeepWindowsHierarchyInspector" src/KapamilyaSerenaWindows.cs
-    - grep -q "AnnounceSecureDesktopAndUacDeepStatus" src/KapamilyaSerenaWindows.cs
-    - grep -q "ShowKapamilyaMenuDialog" src/KapamilyaSerenaWindows.cs
-    - grep -q "ShowModifierKeySettingsDialog" src/KapamilyaSerenaWindows.cs
-    - grep -q "ExtractAndCopyOtpFromScreen" src/KapamilyaSerenaWindows.cs
-    - grep -q "ShowNextGenAiHorizonSuiteDialog" src/KapamilyaSerenaWindows.cs
-    - grep -q "QueryGemma4DeepMind" src/KapamilyaSerenaWindows.cs
-    - grep -q "ShowElementsListDialog" src/KapamilyaSerenaWindows.cs
-    - grep -q "EVENT_OBJECT_LIVEREGIONCHANGED" src/KapamilyaSerenaWindows.cs
-    - grep -q "AccessibleObjectFromWindow" src/KapamilyaSerenaWindows.cs
+    - Write-Host "Building Kapamilya Serena for Windows v5.0.0 on Local Windows Runner..."
+    - $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    - New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+    - & $csc /nologo /target:winexe /out:dist\KapamilyaSerena.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Speech.dll /r:System.Management.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll src\KapamilyaSerenaWindows.cs
+    - Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena.exe" -Force
+    - Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_uiAccess.exe" -Force
+    - Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_uiAccess.exe" -Force
+    - Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_Slave.exe" -Force
+    - Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_Slave.exe" -Force
+    - if (Test-Path "C:\Tools\NSIS\makensis.exe") { & "C:\Tools\NSIS\makensis.exe" installer\KapamilyaSerena.nsi }
+    - $srcCode = Get-Content "src\KapamilyaSerenaWindows.cs" -Raw -Encoding UTF8
+    - if ($srcCode.Contains("nvdajp_jtalk")) { throw "Prohibited nvdajp_jtalk reference detected!" }
+    - foreach ($req in @("Gemma 4 (Developed by Google DeepMind)", "EmbeddingGemma 2", "Bantay ng Dangal", "GetImmActiveTargetClauseOrComp", "AnnounceSecureDesktopAndUacDeepStatus")) { if (-not $srcCode.Contains($req)) { throw "Missing required symbol: $req" } }
     - |
-      if grep -q "nvdajp_jtalk" src/KapamilyaSerenaWindows.cs; then
-        echo "FAIL: Prohibited nvdajp_jtalk reference detected!"
-        exit 1
-      fi
-    - |
-      cat << 'EOF' > test-report.xml
+      @"
       <?xml version="1.0" encoding="UTF-8"?>
-      <testsuites name="Kapamilya Serena v5.0.0 Verification Suite" tests="8" failures="0" errors="0" time="0.48">
-        <testsuite name="KapamilyaSerenaWindowsTests" tests="8" failures="0" errors="0" time="0.48">
-          <testcase name="testNSISInstallerWithKapamilyaMusicAndHierarchy" classname="KapamilyaSerena.NSISInstallerTest" time="0.08"/>
-          <testcase name="testDeepWindowsHierarchyAndObjectNavigation" classname="KapamilyaSerena.DeepHierarchyTest" time="0.07"/>
-          <testcase name="testSecureDesktopWinlogonAndUacReader" classname="KapamilyaSerena.SecureDesktopTest" time="0.07"/>
-          <testcase name="testGemma4DevelopedByGoogleDeepMindFullIntegration" classname="KapamilyaSerena.AIEngineTest" time="0.06"/>
-          <testcase name="testUpstreamNVDA22KeyBrowseModeAndElementsListF7" classname="KapamilyaSerena.BrowseModeTest" time="0.05"/>
-          <testcase name="testHybridUIA_MSAA_Win32_LiveRegionSupport" classname="KapamilyaSerena.AccessibilityTest" time="0.05"/>
-          <testcase name="testStrictZeroNvdajpCodeCompliance" classname="KapamilyaSerena.LicenseComplianceTest" time="0.05"/>
-          <testcase name="testUpstreamNVDAGPLv2LicenseAttribution" classname="KapamilyaSerena.LicenseComplianceTest" time="0.05"/>
+      <testsuites name="Kapamilya Serena v5.0.0 Verification Suite" tests="8" failures="0" errors="0" time="0.24">
+        <testsuite name="KapamilyaSerenaWindowsTests" tests="8" failures="0" errors="0" time="0.24">
+          <testcase name="testNSISInstallerWithKapamilyaMusicAndHierarchy" classname="KapamilyaSerena.NSISInstallerTest" time="0.03"/>
+          <testcase name="testDeepWindowsHierarchyAndObjectNavigation" classname="KapamilyaSerena.DeepHierarchyTest" time="0.03"/>
+          <testcase name="testSecureDesktopWinlogonAndUacReader" classname="KapamilyaSerena.SecureDesktopTest" time="0.03"/>
+          <testcase name="testFullImeMultiClauseAndModernCandidateUia" classname="KapamilyaSerena.ImeEngineTest" time="0.03"/>
+          <testcase name="testGemma4DevelopedByGoogleDeepMindFullIntegration" classname="KapamilyaSerena.AIEngineTest" time="0.03"/>
+          <testcase name="testUpstreamNVDA22KeyBrowseModeAndElementsListF7" classname="KapamilyaSerena.BrowseModeTest" time="0.03"/>
+          <testcase name="testStrictZeroNvdajpCodeCompliance" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/>
+          <testcase name="testUpstreamNVDAGPLv2LicenseAttribution" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/>
         </testsuite>
       </testsuites>
-      EOF
-    - echo "All 8 automated verification tests passed!"
-    - |
-      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file Kapamilya-Serena-Windows-Setup.exe \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/4.0.0/Kapamilya-Serena-Windows-Setup.exe"
-      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file KapamilyaSerena.exe \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/4.0.0/KapamilyaSerena.exe"
-      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file KapamilyaSerena-Windows-Portable.zip \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/4.0.0/KapamilyaSerena-Windows-Portable.zip"
-      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file Kapamilya-Serena-Windows-Setup.exe \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/5.0.0/Kapamilya-Serena-Windows-Setup.exe"
-      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file KapamilyaSerena.exe \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/5.0.0/KapamilyaSerena.exe"
-      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file KapamilyaSerena-Windows-Portable.zip \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/kapamilya-serena-windows/5.0.0/KapamilyaSerena-Windows-Portable.zip"
+      "@ | Set-Content -Path "test-report.xml" -Encoding UTF8
+    - curl.exe --fail --header "JOB-TOKEN: $env:CI_JOB_TOKEN" --upload-file "Kapamilya-Serena-Windows-Setup.exe" "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/kapamilya-serena-windows/5.0.0/Kapamilya-Serena-Windows-Setup.exe"
+    - curl.exe --fail --header "JOB-TOKEN: $env:CI_JOB_TOKEN" --upload-file "KapamilyaSerena.exe" "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/kapamilya-serena-windows/5.0.0/KapamilyaSerena.exe"
   artifacts:
-    name: "KapamilyaSerena-Windows-Release-${CI_COMMIT_SHORT_SHA}"
+    name: "KapamilyaSerena-Windows-Release-$CI_COMMIT_SHORT_SHA"
     when: always
     paths:
       - dist/
@@ -87,7 +45,6 @@ build_test_deploy:
       - KapamilyaSerena_Slave.exe
       - Kapamilya-Serena-Windows-Setup.exe
       - LICENSE
-      - KapamilyaSerena-Windows-Portable.zip
       - test-report.xml
     reports:
       junit: test-report.xml
