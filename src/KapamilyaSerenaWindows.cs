@@ -1,5 +1,5 @@
 // ============================================================================
-// Kapamilya Serena (v5.1.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
+// Kapamilya Serena (v5.2.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 // Sacred Covenant: Under the Banner of Bantay ng Dangal
@@ -208,7 +208,7 @@ namespace KapamilyaSerenaWindows
                                 Type scType = shortcut.GetType();
                                 scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
                                 scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { installDir });
-                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.1.0 — Powered by Gemma 4 (Developed by Google DeepMind)" });
+                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.2.0 — Powered by Gemma 4 (Developed by Google DeepMind)" });
                                 scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
                             }
                             finally
@@ -512,7 +512,7 @@ namespace KapamilyaSerenaWindows
         private const int HK_LIVE_TAGAPAGSALAYSAY = 1035; // Ctrl+Shift+L (Mata ng Kapamilya: Live Tagapagsalaysay)
         private const int HK_BAYANIHAN_LINK = 1036;       // Ctrl+Shift+Y (Kapamilya Bayanihan Link)
 
-        public const string CURRENT_VERSION = "5.1.0";
+        public const string CURRENT_VERSION = "5.2.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
         public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
         public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.1 (MataNgKapamilyaLiveTagapagsalaysay | TagasuriNgPaninda | TagabasaNgDokumentoAtTalaan | KapamilyaBayanihanLink)";
@@ -534,7 +534,7 @@ namespace KapamilyaSerenaWindows
         public const string TAGALOG_UNLOCK_GREETING =
             "Na-unlock na ang screen, aking Kapamilya! Maligayang pagbabalik, nandito lang ako para sa iyo!";
 
-        // v5.1.0 Pure-Tagalog Menu Titles & Unconditional Tagalog Voice Prompts
+        // v5.2.0 Pure-Tagalog Menu Titles & Unconditional Tagalog Voice Prompts
         public const string MENU_LIVE_TAGAPAGSALAYSAY = "🎬 Mata ng Kapamilya: Live Tagapagsalaysay";
         public const string MENU_TAGASURI_NG_PANINDA = "🛍️ Mata ng Kapamilya: Tagasuri ng Paninda";
         public const string MENU_TAGABASA_NG_DOKUMENTO = "📑 Bayanihan Gabay: Tagabasa ng Dokumento at Talaan";
@@ -821,7 +821,7 @@ namespace KapamilyaSerenaWindows
 
         private void InitializeComponent()
         {
-            this.Text = "Kapamilya Serena v5.1.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
+            this.Text = "Kapamilya Serena v5.2.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
             this.Size = new Size(840, 790);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 18, 28);
@@ -830,7 +830,7 @@ namespace KapamilyaSerenaWindows
 
             Label lblHeader = new Label
             {
-                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.1.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
+                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.2.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
                 Dock = DockStyle.Top,
                 Height = 68,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -1289,7 +1289,7 @@ namespace KapamilyaSerenaWindows
 
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena v5.1.0 — Kapamilya メニュー (無変換+K / Insert+K)",
+                Text = "Kapamilya Serena v5.2.0 — Kapamilya メニュー (無変換+K / Insert+K)",
                 Icon = SystemIcons.Shield,
                 ContextMenuStrip = trayMenu,
                 Visible = true
@@ -2479,6 +2479,7 @@ namespace KapamilyaSerenaWindows
         public void StopSpeech()
         {
             Interlocked.Increment(ref _speechGenerationId);
+            Interlocked.Increment(ref _multilingualSequenceId);
             Action doStop = () =>
             {
                 lock (_speechLock)
@@ -2650,11 +2651,118 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // 3. Automatic Language Detector (Tagalog / Japanese / English / Chinese)
+        // 3. Automatic Multilingual Segment Splitter & Language Detector
+        //    (Tagalog / Japanese / English / Chinese / Korean / Spanish)
         // ====================================================================
-        private static readonly Regex TagalogWordRegex = new Regex(
-            @"\b(maligayang|pagdating|pagbabalik|tahanan|kapamilya|mabuhay|salamat|hanggang|mahal|ingat|palagi|naka-lock|na-unlock|magpahinga|bantay|kumusta|magandang|umaga|gabi|hapon|araw|pilipinas|bayanihan|aking|ikaw|siya|kami|tayo|para\s+sa\s+iyo|nandito|kahit|nasaan|maraming|po|opo|tagapagsalaysay|tagasuri|paninda|tagabasa|dokumento|talaan|bukas|naka-hinto|susuriin|ilalarawan|aayusin|patlang|susulatan|magkakaugnay|telepono|natanggap|naipadala|mata\s+ng\s+kapamilya|bayanihan\s+gabay|bayanihan\s+link)\b",
+        private static readonly string[] TagalogSentenceMarkers = new string[]
+        {
+            "maligayang pagdating", "narito na ang iyong", "pamilya tayo", "mahal ka namin",
+            "ingat lagi", "hanggang sa muli", "aking kapamilya", "maraming salamat", "mahal kita",
+            "mag-ingat ka palagi", "magandang araw", "magandang umaga", "magandang gabi",
+            "naka-lock na ang screen", "na-unlock na ang screen", "maligayang pagbabalik",
+            "nandito lang ako", "magpahinga ka muna", "mata ng kapamilya", "live tagapagsalaysay",
+            "tagasuri ng paninda", "tagabasa ng dokumento at talaan", "kapamilya bayanihan link",
+            "tulay ng telepono at pc", "bayanihan gabay", "tinig ng serena", "kapamilya kausap",
+            "bukas na ang mata ng kapamilya", "naka-hinto na ang", "narito na ang mata ng kapamilya",
+            "bukas na ang bayanihan gabay", "bukas na ang kapamilya bayanihan link",
+            "natanggap na mula sa kapamilya", "naipadala na sa kapamilya",
+            "ilalarawan ko na ang buong video", "susuriin ko na ang larawan ng produkto",
+            "aayusin ko ang pdf", "magkakaugnay na ang iyong telepono at pc"
+        };
+
+        private static readonly HashSet<string> TagalogTier1Words = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ang", "mga", "nang", "opo", "oho", "daw", "raw", "din", "rin", "lang", "lamang",
+            "muna", "naman", "kasi", "kaya", "tuloy", "sana", "yata", "pala", "nga", "nina", "kina",
+            "ako", "ikaw", "siya", "kami", "tayo", "kayo", "sila", "niya", "namin", "natin",
+            "ninyo", "nila", "akin", "aking", "iyo", "iyong", "kanya", "kanyang", "kaniya", "kaniyang",
+            "amin", "aming", "atin", "ating", "inyo", "inyong", "kanila", "kanilang", "kata", "kita",
+            "ito", "itong", "iyan", "iyang", "iyon", "dito", "diyan", "doon", "rito", "riyan", "roon",
+            "ganito", "ganyan", "ganoon", "nito", "niyan", "noon", "heto", "hayan", "hayun",
+            "ano", "anong", "sino", "sinong", "saan", "saang", "nasaan", "nasa", "kailan", "bakit",
+            "paano", "paanong", "ilan", "ilang", "alin", "aling", "kanino", "kaninong", "kumusta", "kamusta",
+            "magkano", "pero", "kaso", "habang", "kapag", "kung", "dahil", "upang", "kahit", "maski",
+            "bago", "bagong", "pagkatapos", "sakali", "subalit", "ngunit", "datapwat", "samantala",
+            "hindi", "huwag", "wala", "walang", "meron", "mayroon", "merong", "mayroong",
+            "puwede", "pwede", "puwedeng", "pwedeng", "maaari", "maaaring", "kailangan", "kailangang",
+            "dapat", "gusto", "gustong", "ibig", "nais", "ayaw", "alam", "marahil", "siguro",
+            "talaga", "talagang", "totoo", "totoong", "syempre", "siyempre", "mismo", "halos",
+            "lahat", "bawat", "iba", "ibang", "kapwa", "sarili", "sariling", "tulad", "parang",
+            "kaysa", "mula", "hanggang", "tungkol", "laban", "ayon", "bukod",
+            "kumain", "kain", "kakain", "kumakain", "kinain", "pagkain", "inom", "uminom", "iinom",
+            "tulog", "matulog", "natulog", "matutulog", "gising", "gumising", "lakad", "maglakad", "naglakad",
+            "takbo", "tumakbo", "sakay", "sumakay", "baba", "bumaba", "pasok", "pumasok", "labas", "lumabas",
+            "uwi", "umuwi", "uuwi", "alis", "umalis", "aalis", "dating", "dumating", "pagdating",
+            "balik", "bumalik", "pagbabalik", "tingin", "tumingin", "kinig", "makinig", "rinig", "narinig",
+            "sabi", "sinabi", "nagsabi", "sabihin", "usap", "kausap", "tanong", "magtanong", "tinanong",
+            "sagot", "sumagot", "bigay", "ibigay", "nagbigay", "kuha", "kumuha", "kinuha", "bili", "bumili",
+            "bayad", "magbayad", "gawa", "gumawa", "ginawa", "trabaho", "magtrabaho", "aral", "nag-aaral",
+            "basa", "magbasa", "tagabasa", "sulat", "magsulat", "susulatan", "tulong", "tumulong",
+            "pupunta", "pumunta", "punta", "gagawin", "ginagawa", "nakita", "makita",
+            "mahal", "minamahal", "salamat", "maraming", "mabuhay", "ingat", "mag-ingat",
+            "umaga", "tanghali", "hapon", "gabi", "araw", "buwan", "taon", "oras", "ngayon", "ngayong",
+            "bukas", "kahapon", "mamaya", "kanina", "lagi", "palagi", "minsan", "madalas",
+            "bahay", "tahanan", "pamilya", "kapamilya", "bayanihan", "kaibigan", "kapatid", "magulang",
+            "nanay", "tatay", "anak", "asawa", "tao", "taong", "bata", "batang", "matanda", "babae", "lalaki",
+            "tubig", "kanin", "ulam", "pera", "buhay", "puso", "isip", "mata", "kamay", "paa", "ulo", "mukha",
+            "boses", "tinig", "salita", "wika", "bansa", "pilipinas", "pilipino", "tagalog", "taglish",
+            "maganda", "magandang", "mabuti", "mabuting", "masama", "masamang", "malaki", "malaking",
+            "maliit", "marami", "kaunti", "mabilis", "mabagal", "mainit", "malamig", "masaya", "malungkot",
+            "pagod", "gutom", "uhaw", "luma", "tama", "mali", "isa", "isang", "dalawa", "dalawang",
+            "tatlo", "tatlong", "apat", "lima", "limang", "anim", "pito", "walo", "siyam", "sampu",
+            "unang", "pangalawa", "ikatlo", "huli", "huling", "gitna", "taas", "ibaba", "kaliwa", "kanan",
+            "harap", "likod", "loob", "gitnang", "maligayang", "narito", "nandito", "naka-lock", "na-unlock",
+            "magpahinga", "bantay", "dangal", "tagapagsalaysay", "tagasuri", "paninda", "dokumento",
+            "talaan", "tulay", "telepono", "gabay", "naka-hinto", "ilalarawan", "susuriin", "aayusin",
+            "patlang", "magkakaugnay", "natanggap", "naipadala", "larawan", "produkto", "buong", "wakas",
+            "simula", "mensahe", "paksa", "petsa", "paalala", "babala", "tala", "pangalan", "tirahan",
+            "halaga", "kabuuang", "sukli", "resibo", "tindahan", "kusina", "kwarto", "banyo", "bintana", "pinto"
+        };
+
+        private static readonly HashSet<string> TagalogTier2Particles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ng", "sa", "na", "pa", "ba", "po", "ho", "ka", "ko", "mo", "ni", "ay", "oo"
+        };
+
+        private static readonly HashSet<string> EnglishCoreWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "the", "and", "for", "that", "with", "this", "from", "have", "has", "had", "are", "was", "were",
+            "will", "would", "could", "should", "what", "when", "where", "which", "who", "whom", "whose",
+            "how", "why", "your", "you", "they", "their", "them", "there", "here", "about", "into", "over",
+            "after", "before", "between", "under", "again", "further", "then", "once", "hello", "welcome",
+            "thank", "thanks", "please", "download", "release", "official", "website", "click", "button",
+            "window", "message", "subject", "today", "tomorrow", "yesterday", "morning", "afternoon",
+            "evening", "night", "friend", "friends", "world", "system", "setting", "settings", "screen",
+            "reader", "voice", "email", "mail", "folder", "file", "document", "search", "next", "previous",
+            "open", "close", "save", "cancel", "delete", "send", "reply", "forward", "inbox", "update"
+        };
+
+        private static readonly Regex TagalogMorphologyRegex = new Regex(
+            @"\b(?:(?:nag|mag|na|ma|pa|ka|taga|pinaka|ika|pag|ipag|maki|naki|paki)-[a-z]{2,}|(?:nakaka|makaka|pinaka|pagka|pakiki|nakiki|makiki|ikapag|ipagpa|nakapag|makapag|nagpa|magpa|nagka|magka|tagapag)[a-z]{3,})\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex LatinWordRegex = new Regex(
+            @"[A-Za-z\u00C0-\u024F']+(?:-[A-Za-z\u00C0-\u024F']+)?",
+            RegexOptions.Compiled);
+
+        private static readonly Regex ShortcutClauseRegex = new Regex(
+            @"^(?:(?:Alt|Ctrl|Control|Shift|Win|NVDA|Insert|CapsLock)\s*\+\s*)+[A-Za-z0-9\+\-\s]+$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex MultilingualTokenSplitRegex = new Regex(
+            @"([A-Za-z\u00C0-\u024F][A-Za-z0-9\u00C0-\u024F'\-\+\*&_=@#\s]*[A-Za-z0-9\u00C0-\u024F]" +
+            @"|[A-Za-z\u00C0-\u024F]+" +
+            @"|[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]+" +
+            @"|[\u0400-\u052F]+" +
+            @"|[\u0600-\u06FF\u0750-\u077F]+" +
+            @"|[\u0900-\u097F]+" +
+            @"|[\u0E00-\u0E7F]+" +
+            @"|[\u0590-\u05FF]+" +
+            @"|[\u0370-\u03FF]+" +
+            @"|[、。，！？；：,\.\!\?\:;\(\)/\[\]\r\n]+)",
+            RegexOptions.Compiled);
+
+        private volatile int _multilingualSequenceId = 0;
 
         public void SpeakUnconditionalTagalog(string tagalogText, bool interrupt = true, bool synchronous = false)
         {
@@ -2663,13 +2771,173 @@ namespace KapamilyaSerenaWindows
             RecordSpeechHistory(cleaned);
             UpdateLastSpokenLabel(cleaned);
             if (_speechMode == 2) return;
+            Interlocked.Increment(ref _multilingualSequenceId);
             SpeakRaw(cleaned, "tl", interrupt: interrupt, synchronous: synchronous);
         }
 
         private static bool IsTagalogText(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return false;
-            return TagalogWordRegex.IsMatch(text);
+            string lower = text.ToLowerInvariant();
+            for (int i = 0; i < TagalogSentenceMarkers.Length; i++)
+            {
+                if (lower.Contains(TagalogSentenceMarkers[i])) return true;
+            }
+            if (TagalogMorphologyRegex.IsMatch(lower)) return true;
+
+            int score = 0;
+            MatchCollection matches = LatinWordRegex.Matches(text);
+            foreach (Match m in matches)
+            {
+                string rawWord = m.Value;
+                string w = rawWord.ToLowerInvariant();
+                if (TagalogTier1Words.Contains(w))
+                {
+                    score += 2;
+                    if (score >= 2) return true;
+                }
+                else if (TagalogTier2Particles.Contains(w))
+                {
+                    bool isAllCapsAbbrev = (rawWord.Length == 2 && char.IsUpper(rawWord[0]) && char.IsUpper(rawWord[1]) && w != "ng");
+                    if (!isAllCapsAbbrev)
+                    {
+                        score += 1;
+                        if (score >= 2) return true;
+                    }
+                }
+            }
+            return score >= 2;
+        }
+
+        private static bool HasAlnumOrCjk(string s)
+        {
+            foreach (char c in s)
+            {
+                if (char.IsLetterOrDigit(c) ||
+                    (c >= '\u3040' && c <= '\u9FFF') ||
+                    (c >= '\u3400' && c <= '\u4DBF') ||
+                    (c >= '\uAC00' && c <= '\uD7AF'))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HasJapaneseKanaText(string s)
+        {
+            foreach (char c in s)
+            {
+                if ((c >= '\u3040' && c <= '\u30FF') || (c >= '\uFF66' && c <= '\uFF9F')) return true;
+            }
+            return false;
+        }
+
+        private static bool IsPureLatinClause(string s)
+        {
+            bool hasLatin = false;
+            foreach (char c in s)
+            {
+                if ((c >= '\u3040' && c <= '\u9FFF') || (c >= '\u3400' && c <= '\u4DBF') || (c >= '\uAC00' && c <= '\uD7AF') || (c >= '\u0400' && c <= '\u0E7F'))
+                {
+                    return false;
+                }
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '\u00C0' && c <= '\u024F'))
+                {
+                    hasLatin = true;
+                }
+            }
+            return hasLatin;
+        }
+
+        private List<KeyValuePair<string, string>> SplitLatinClauseByEnAndTagalog(string clause)
+        {
+            List<KeyValuePair<string, string>> result = new List<KeyValuePair<string, string>>();
+            MatchCollection wordMatches = LatinWordRegex.Matches(clause);
+            if (wordMatches.Count < 2)
+            {
+                result.Add(new KeyValuePair<string, string>(DetectSegmentLanguage(clause), clause));
+                return result;
+            }
+
+            int[] wordTags = new int[wordMatches.Count];
+            bool hasTl = false;
+            bool hasEn = false;
+            for (int i = 0; i < wordMatches.Count; i++)
+            {
+                string raw = wordMatches[i].Value;
+                string w = raw.ToLowerInvariant();
+                bool isAllCaps2 = (raw.Length == 2 && char.IsUpper(raw[0]) && char.IsUpper(raw[1]) && w != "ng");
+                if (TagalogTier1Words.Contains(w) || TagalogMorphologyRegex.IsMatch(w))
+                {
+                    wordTags[i] = 1;
+                    hasTl = true;
+                }
+                else if (TagalogTier2Particles.Contains(w) && !isAllCaps2)
+                {
+                    wordTags[i] = 1;
+                    hasTl = true;
+                }
+                else if (EnglishCoreWords.Contains(w))
+                {
+                    wordTags[i] = -1;
+                    hasEn = true;
+                }
+                else
+                {
+                    wordTags[i] = 0;
+                }
+            }
+
+            if (!hasTl || !hasEn)
+            {
+                string lang = IsTagalogText(clause) ? "tl" : (clause.IndexOfAny(new char[] { 'ñ', 'Ñ', '¿', '¡' }) >= 0 ? "es" : "en");
+                result.Add(new KeyValuePair<string, string>(lang, clause));
+                return result;
+            }
+
+            string[] resolvedLang = new string[wordMatches.Count];
+            string cur = "";
+            for (int i = 0; i < wordMatches.Count; i++)
+            {
+                if (wordTags[i] == 1) cur = "tl";
+                else if (wordTags[i] == -1) cur = "en";
+                resolvedLang[i] = cur;
+            }
+            cur = "";
+            for (int i = wordMatches.Count - 1; i >= 0; i--)
+            {
+                if (wordTags[i] == 1) cur = "tl";
+                else if (wordTags[i] == -1) cur = "en";
+                if (string.IsNullOrEmpty(resolvedLang[i])) resolvedLang[i] = cur;
+            }
+            for (int i = 0; i < wordMatches.Count; i++)
+            {
+                if (string.IsNullOrEmpty(resolvedLang[i])) resolvedLang[i] = "tl";
+            }
+
+            int segStartChar = 0;
+            string activeLang = resolvedLang[0];
+            for (int i = 1; i < wordMatches.Count; i++)
+            {
+                if (resolvedLang[i] != activeLang)
+                {
+                    int splitPos = wordMatches[i].Index;
+                    string chunk = clause.Substring(segStartChar, splitPos - segStartChar).Trim();
+                    if (!string.IsNullOrEmpty(chunk))
+                    {
+                        result.Add(new KeyValuePair<string, string>(activeLang, chunk));
+                    }
+                    segStartChar = splitPos;
+                    activeLang = resolvedLang[i];
+                }
+            }
+            string tail = clause.Substring(segStartChar).Trim();
+            if (!string.IsNullOrEmpty(tail))
+            {
+                result.Add(new KeyValuePair<string, string>(activeLang, tail));
+            }
+            return result;
         }
 
         private static bool IsJapaneseJisX0208Kanji(char c)
@@ -2698,7 +2966,6 @@ namespace KapamilyaSerenaWindows
 
         private string DetectSegmentLanguage(string text)
         {
-            if (IsTagalogText(text)) return "tl";
             if (_unicodeRouterIndex == 1) return "ja";
             if (_unicodeRouterIndex == 2) return "en";
 
@@ -2726,7 +2993,7 @@ namespace KapamilyaSerenaWindows
                         hasNonJisHanzi = true;
                     }
                 }
-                else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))
+                else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '\u00C0' && c <= '\u024F'))
                 {
                     hasLatin = true;
                 }
@@ -2736,8 +3003,132 @@ namespace KapamilyaSerenaWindows
             if (hasKana) return "ja";
             if (hasCjk && hasNonJisHanzi) return "zh";
             if (hasCjk) return "ja";
-            if (hasLatin) return "en";
+            if (hasLatin)
+            {
+                if (IsTagalogText(text)) return "tl";
+                if (text.IndexOfAny(new char[] { 'ñ', 'Ñ', '¿', '¡' }) >= 0) return "es";
+                return "en";
+            }
             return "ja";
+        }
+
+        private List<KeyValuePair<string, string>> SplitMultilingualSegments(string text)
+        {
+            List<KeyValuePair<string, string>> results = new List<KeyValuePair<string, string>>();
+            if (string.IsNullOrWhiteSpace(text)) return results;
+
+            if (_unicodeRouterIndex == 1)
+            {
+                results.Add(new KeyValuePair<string, string>("ja", text));
+                return results;
+            }
+            if (_unicodeRouterIndex == 2)
+            {
+                results.Add(new KeyValuePair<string, string>("en", text));
+                return results;
+            }
+
+            bool utteranceHasKana = HasJapaneseKanaText(text);
+            List<string> parts = new List<string>();
+            int lastIdx = 0;
+            MatchCollection matches = MultilingualTokenSplitRegex.Matches(text);
+            foreach (Match m in matches)
+            {
+                if (m.Index > lastIdx)
+                {
+                    parts.Add(text.Substring(lastIdx, m.Index - lastIdx));
+                }
+                parts.Add(m.Value);
+                lastIdx = m.Index + m.Length;
+            }
+            if (lastIdx < text.Length)
+            {
+                parts.Add(text.Substring(lastIdx));
+            }
+
+            foreach (string part in parts)
+            {
+                string s = part.Trim();
+                if (string.IsNullOrEmpty(s)) continue;
+                if (!HasAlnumOrCjk(s))
+                {
+                    if (results.Count > 0)
+                    {
+                        KeyValuePair<string, string> prev = results[results.Count - 1];
+                        results[results.Count - 1] = new KeyValuePair<string, string>(prev.Key, prev.Value + s);
+                    }
+                    continue;
+                }
+
+                List<KeyValuePair<string, string>> subParts;
+                if (IsPureLatinClause(s) && !(utteranceHasKana && ShortcutClauseRegex.IsMatch(s)))
+                {
+                    subParts = SplitLatinClauseByEnAndTagalog(s);
+                }
+                else
+                {
+                    string langCode = DetectSegmentLanguage(s);
+                    if (utteranceHasKana && langCode == "en" && (ShortcutClauseRegex.IsMatch(s) || (s.Length == 1 && char.IsLetter(s[0]))))
+                    {
+                        langCode = "ja";
+                    }
+                    subParts = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(langCode, s) };
+                }
+
+                foreach (KeyValuePair<string, string> sub in subParts)
+                {
+                    string langCode = sub.Key;
+                    string subText = sub.Value;
+                    if (results.Count > 0 && results[results.Count - 1].Key == langCode)
+                    {
+                        KeyValuePair<string, string> prev = results[results.Count - 1];
+                        bool endsWithCjkPunct = prev.Value.EndsWith("、") || prev.Value.EndsWith("。") ||
+                            prev.Value.EndsWith("，") || prev.Value.EndsWith("(") || prev.Value.EndsWith("（");
+                        string sep = (langCode == "ja" || endsWithCjkPunct) ? "" : " ";
+                        results[results.Count - 1] = new KeyValuePair<string, string>(langCode, prev.Value + sep + subText);
+                    }
+                    else
+                    {
+                        results.Add(new KeyValuePair<string, string>(langCode, subText));
+                    }
+                }
+            }
+
+            if (results.Count == 0)
+            {
+                results.Add(new KeyValuePair<string, string>(DetectSegmentLanguage(text), text));
+            }
+            return results;
+        }
+
+        private void DispatchMultilingualSegments(string cleaned, bool interrupt)
+        {
+            List<KeyValuePair<string, string>> segments = SplitMultilingualSegments(cleaned);
+            if (segments.Count <= 1)
+            {
+                Interlocked.Increment(ref _multilingualSequenceId);
+                string lang = segments.Count == 1 ? segments[0].Key : DetectSegmentLanguage(cleaned);
+                string segText = segments.Count == 1 ? segments[0].Value : cleaned;
+                SpeakRaw(segText, lang, interrupt: interrupt, synchronous: false);
+                return;
+            }
+
+            int seqId = Interlocked.Increment(ref _multilingualSequenceId);
+            if (interrupt)
+            {
+                StopSpeech();
+            }
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                for (int i = 0; i < segments.Count; i++)
+                {
+                    if (seqId != Volatile.Read(ref _multilingualSequenceId)) break;
+                    string segLang = segments[i].Key;
+                    string segText = segments[i].Value;
+                    SpeakRaw(segText, segLang, interrupt: (i == 0 && interrupt), synchronous: true);
+                }
+            });
         }
 
         public void SpeakMultilingualForce(string text, bool interrupt = true)
@@ -2746,8 +3137,7 @@ namespace KapamilyaSerenaWindows
             string cleaned = text.Trim();
             RecordSpeechHistory(cleaned);
             UpdateLastSpokenLabel(cleaned);
-            string lang = DetectSegmentLanguage(cleaned);
-            SpeakRaw(cleaned, lang, interrupt: interrupt, synchronous: false);
+            DispatchMultilingualSegments(cleaned, interrupt);
         }
 
         private void RecordSpeechHistory(string cleaned)
@@ -2807,8 +3197,7 @@ namespace KapamilyaSerenaWindows
                 return;
             }
 
-            string lang = DetectSegmentLanguage(cleaned);
-            SpeakRaw(cleaned, lang, interrupt: interrupt, synchronous: false);
+            DispatchMultilingualSegments(cleaned, interrupt);
         }
 
         private string _lastSelectedSapiLangCode = "";
@@ -2816,17 +3205,19 @@ namespace KapamilyaSerenaWindows
 
         private void SpeakRaw(string text, string langCode, bool interrupt, bool synchronous)
         {
-            // 1. Tagalog -> Forcibly invoke Microsoft Female Tagalog Voice (fil-PH-BlessicaNeural)!
+            // 1. Tagalog -> Forcibly invoke Microsoft Female Tagalog Voice (fil-PH-BlessicaNeural), with OneCore fallback!
             if (langCode == "tl")
             {
                 if (interrupt) StopSpeech();
-                ThreadPool.QueueUserWorkItem(_ =>
+                Action speakTl = () =>
                 {
                     if (!PlayOrSynthesizeNeuralVoice(text, "fil-PH-BlessicaNeural", synchronous))
                     {
-                        PromptAndInstallMissingTagalogVoiceIfRequested();
+                        SpeakWithOneCoreOrSapi(text, "tl", interrupt, synchronous);
                     }
-                });
+                };
+                if (synchronous) speakTl();
+                else ThreadPool.QueueUserWorkItem(_ => speakTl());
                 return;
             }
 
@@ -2836,13 +3227,15 @@ namespace KapamilyaSerenaWindows
                 if (_engineModeIndex == 2)
                 {
                     if (interrupt) StopSpeech();
-                    ThreadPool.QueueUserWorkItem(_ =>
+                    Action speakJaNat = () =>
                     {
                         if (!PlayOrSynthesizeNeuralVoice(text, "ja-JP-NanamiNeural", synchronous))
                         {
                             SynthesizeAndPlayOpenJTalk(text, interrupt, synchronous);
                         }
-                    });
+                    };
+                    if (synchronous) speakJaNat();
+                    else ThreadPool.QueueUserWorkItem(_ => speakJaNat());
                     return;
                 }
                 if (_engineModeIndex != 3 && _jtalkReady)
@@ -2872,13 +3265,15 @@ namespace KapamilyaSerenaWindows
                 string enVoice = _dialectIndex == 0 ? "en-AU-NatashaNeural" :
                                  _dialectIndex == 2 ? "en-GB-SoniaNeural" :
                                  _dialectIndex == 3 ? "fil-PH-BlessicaNeural" : "en-US-AriaNeural";
-                ThreadPool.QueueUserWorkItem(_ =>
+                Action speakEnNat = () =>
                 {
                     if (!PlayOrSynthesizeNeuralVoice(text, enVoice, synchronous))
                     {
                         SpeakWithOneCoreOrSapi(text, langCode, interrupt, synchronous);
                     }
-                });
+                };
+                if (synchronous) speakEnNat();
+                else ThreadPool.QueueUserWorkItem(_ => speakEnNat());
                 return;
             }
 
@@ -2963,9 +3358,20 @@ namespace KapamilyaSerenaWindows
                                                  desc.IndexOf("Neural", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                                  desc.IndexOf("Online", StringComparison.OrdinalIgnoreCase) >= 0;
 
-                                if (langCode == "tl" && (desc.IndexOf("Filipino", StringComparison.OrdinalIgnoreCase) >= 0 || desc.IndexOf("Tagalog", StringComparison.OrdinalIgnoreCase) >= 0 || desc.IndexOf("Blessica", StringComparison.OrdinalIgnoreCase) >= 0))
+                                if (langCode == "tl")
                                 {
-                                    score = isNatural ? 100 : 60;
+                                    if (desc.IndexOf("Filipino", StringComparison.OrdinalIgnoreCase) >= 0 || desc.IndexOf("Tagalog", StringComparison.OrdinalIgnoreCase) >= 0 || desc.IndexOf("Blessica", StringComparison.OrdinalIgnoreCase) >= 0)
+                                    {
+                                        score = isNatural ? 100 : 60;
+                                    }
+                                    else if (desc.IndexOf("Spanish", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("Elvira") || desc.Contains("Helena") || desc.Contains("Sabina") || desc.Contains("Laura"))
+                                    {
+                                        score = isNatural ? 38 : 32;
+                                    }
+                                    else if (desc.IndexOf("English", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") || desc.Contains("Aria") || desc.Contains("Jenny") || desc.Contains("Natasha") || desc.Contains("Sonia"))
+                                    {
+                                        score = isNatural ? 28 : 22;
+                                    }
                                 }
                                 else if (langCode == "en" && (desc.IndexOf("English", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") || desc.Contains("Aria") || desc.Contains("Jenny") || desc.Contains("Natasha") || desc.Contains("Sonia") || desc.Contains("David") || desc.Contains("Mark")))
                                 {
@@ -5394,7 +5800,7 @@ namespace KapamilyaSerenaWindows
 
             Form dlg = new Form
             {
-                Text = "Kapamilya Serena v5.1.0 — 次世代 AI スイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
+                Text = "Kapamilya Serena v5.2.0 — 次世代 AI スイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
                 Size = new Size(740, 520),
                 StartPosition = FormStartPosition.CenterScreen,
                 BackColor = Color.FromArgb(16, 20, 32),
@@ -6016,7 +6422,7 @@ namespace KapamilyaSerenaWindows
                         }
                     }
 
-                    // Fallback to v5.1.0 Pillar #3: Bayanihan Gabay: Tagabasa ng Dokumento at Talaan (Virtual Table & Blank Field Navigation)
+                    // Fallback to v5.2.0 Pillar #3: Bayanihan Gabay: Tagabasa ng Dokumento at Talaan (Virtual Table & Blank Field Navigation)
                     if (NavigateVirtualStructuredTableOrBlankField(rowDelta, colDelta))
                     {
                         return;
@@ -7426,7 +7832,7 @@ namespace KapamilyaSerenaWindows
 
                 Label lblAbout = new Label
                 {
-                    Text = "🌺 Kapamilya Serena for Windows v5.1.0 (Bayanihan • Magna Carta • Kapamilya)\n開発者・著作権者: 崎山真治 (Shinji Sakiyama) — 全盲のアカペラ・インディーズシンガーソングライター\n上下矢印キーでリンクを選び Enter でブラウザを開きます（Escape で閉じる）：",
+                    Text = "🌺 Kapamilya Serena for Windows v5.2.0 (Bayanihan • Magna Carta • Kapamilya)\n開発者・著作権者: 崎山真治 (Shinji Sakiyama) — 全盲のアカペラ・インディーズシンガーソングライター\n上下矢印キーでリンクを選び Enter でブラウザを開きます（Escape で閉じる）：",
                     Dock = DockStyle.Top,
                     Height = 82,
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -7521,7 +7927,7 @@ namespace KapamilyaSerenaWindows
         }
 
         // ====================================================================
-        // v5.1.0 Five-Pillar AI Engine (Android ⇄ Windows Unified Flagship Suite)
+        // v5.2.0 Five-Pillar AI Engine (Android ⇄ Windows Unified Flagship Suite)
         // 1 & 4: 🎬 Mata ng Kapamilya: Live Tagapagsalaysay
         // 2:     🛍️ Mata ng Kapamilya: Tagasuri ng Paninda
         // 3:     📑 Bayanihan Gabay: Tagabasa ng Dokumento at Talaan

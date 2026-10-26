@@ -1,5 +1,5 @@
 ; ============================================================================
-; Kapamilya Serena for Windows v5.1.0 — Official Inno Setup 7.x+ Installer
+; Kapamilya Serena for Windows v5.2.0 — Official Inno Setup 7.x+ Installer
 ; Built with Inno Setup 7.1.0+ (jrsoftware/issrc Latest Commit 2527da7, 2026-10-26)
 ; 4-Language Selector Included: Japanese (ja), English (en), Tagalog (tl), Spanish (es)
 ; Special Tribute: Honoring Tomato-san (福島県のトマトさん) for contributing to Inno Setup
@@ -9,7 +9,7 @@
 
 #define MyAppName "Kapamilya Serena for Windows"
 #define MyAppShortName "Kapamilya Serena"
-#define MyAppVersion "5.1.0"
+#define MyAppVersion "5.2.0"
 #define MyAppPublisher "SHINJI SAKIYAMA (Bayanihan • Magna Carta • Kapamilya)"
 #define MyAppURL "https://kapamilya.gitlab.io"
 #define MyAppExeName "KapamilyaSerena.exe"
