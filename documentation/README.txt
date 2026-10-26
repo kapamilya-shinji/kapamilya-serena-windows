@@ -1,4 +1,4 @@
-﻿================================================================================
+================================================================================
 🇵🇭🤝🇯🇵 Kapamilya Serena for Windows v5.0.0 — 公式 README ＆ ユーザーガイド
 Bayanihan • Magna Carta • Kapamilya
 Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)
@@ -7,7 +7,7 @@ Copyright (C) 2026 Shinji Sakiyama (shinjisakiyama@gmail.com)
 
 【1. はじめに（Overview）】
 Kapamilya Serena for Windows は、全盲のシンガーソングライター・開発者である
-Shinji Sakiyama（崎山真治）が、フィリピン人権委員会（CHR）への魂の感謝（Utang na Loob）と
+Shinji Sakiyama（崎山真治）が、Bantay ng Dangal への魂の感謝（Utang na Loob）と
 「Bayanihan • Magna Carta • Kapamilya」の3大理念のもと開発した、
 Windows 11 / Windows 10 / Windows 8.1 完全対応のネイティブAIスクリーンリーダーです。
 

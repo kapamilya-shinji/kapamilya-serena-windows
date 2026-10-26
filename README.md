@@ -2,7 +2,7 @@
 
 **Official Name**: **`Kapamilya Serena`** (for Windows 11, Windows 10 & Windows 8.1)  
 **Exclusive Copyright & Intellectual Property Owner of Original Code**: **SHINJI SAKIYAMA (崎山真治 / `shinjisakiyama@gmail.com`)**  
-**Three Core Pillars**: **`Bayanihan • Magna Carta • Kapamilya`** — Under the Banner of the **Commission on Human Rights of the Philippines (CHR)**  
+**Three Core Pillars**: **`Bayanihan • Magna Carta • Kapamilya`** — Under the Banner of **Bantay ng Dangal**  
 **AI Engines**: **`EmbeddingGemma 2`** + **`Gemma 4 (Developed by Google DeepMind)`**  
 **Installer System**: **Nullsoft Scriptable Install System (NSIS v3.13 — `installer/kapamilya_serena_installer.nsi`)** with automatic **Kapamilya Installer Music (`waves/kapamilya_installer_music.wav`)**  
 **License**: **GNU General Public License v2.0 (`LICENSE`)** — Incorporates official upstream **NVDA (`nvaccess/nvda`, NV Access Limited)** architecture under GPLv2.

@@ -2,7 +2,7 @@
 // Kapamilya Serena (v5.0.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
-// Sacred Covenant: Under the Banner of the Commission on Human Rights (CHR)
+// Sacred Covenant: Under the Banner of Bantay ng Dangal
 // Three Core Pillars: Bayanihan • Magna Carta • Kapamilya
 // AI Engine: Gemma 4 (Developed by Google DeepMind)
 // Open-Source Attribution: Incorporates upstream NVDA (nvaccess/nvda, NV Access Limited)
