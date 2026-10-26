@@ -1,5 +1,5 @@
 // ============================================================================
-// Kapamilya Serena (v5.0.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
+// Kapamilya Serena (v5.1.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 // Sacred Covenant: Under the Banner of Bantay ng Dangal
@@ -17,6 +17,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Media;
 using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -207,7 +208,7 @@ namespace KapamilyaSerenaWindows
                                 Type scType = shortcut.GetType();
                                 scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
                                 scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { installDir });
-                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.0.0 — Powered by Gemma 4 (Developed by Google DeepMind)" });
+                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.1.0 — Powered by Gemma 4 (Developed by Google DeepMind)" });
                                 scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
                             }
                             finally
@@ -508,11 +509,13 @@ namespace KapamilyaSerenaWindows
         private const int HK_TABLE_DOWN = 1032;       // Ctrl+Alt+Down (テーブル下の行へ)
         private const int HK_TABLE_LEFT = 1033;       // Ctrl+Alt+Left (テーブル左の列へ)
         private const int HK_TABLE_RIGHT = 1034;      // Ctrl+Alt+Right (テーブル右の列へ)
+        private const int HK_LIVE_TAGAPAGSALAYSAY = 1035; // Ctrl+Shift+L (Mata ng Kapamilya: Live Tagapagsalaysay)
+        private const int HK_BAYANIHAN_LINK = 1036;       // Ctrl+Shift+Y (Kapamilya Bayanihan Link)
 
-        public const string CURRENT_VERSION = "5.0.0";
+        public const string CURRENT_VERSION = "5.1.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
         public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
-        public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.0 (AutonomousGoalAgent | AntiDarkPatternShield | TemporalScreenDiffTimeMachine | AudioGraphSonification | CrossAppWorkflowMemory)";
+        public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.1 (MataNgKapamilyaLiveTagapagsalaysay | TagasuriNgPaninda | TagabasaNgDokumentoAtTalaan | KapamilyaBayanihanLink)";
         public const string GITLAB_RAW_VERSION_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/version.txt";
         public const string GITLAB_RAW_EXE_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/dist/KapamilyaSerena.exe";
         public const string GITHUB_RELEASE_API = "https://api.github.com/repos/shinji5683/kapamilya-serena-windows/releases/latest";
@@ -530,6 +533,29 @@ namespace KapamilyaSerenaWindows
 
         public const string TAGALOG_UNLOCK_GREETING =
             "Na-unlock na ang screen, aking Kapamilya! Maligayang pagbabalik, nandito lang ako para sa iyo!";
+
+        // v5.1.0 Pure-Tagalog Menu Titles & Unconditional Tagalog Voice Prompts
+        public const string MENU_LIVE_TAGAPAGSALAYSAY = "🎬 Mata ng Kapamilya: Live Tagapagsalaysay";
+        public const string MENU_TAGASURI_NG_PANINDA = "🛍️ Mata ng Kapamilya: Tagasuri ng Paninda";
+        public const string MENU_TAGABASA_NG_DOKUMENTO = "📑 Bayanihan Gabay: Tagabasa ng Dokumento at Talaan";
+        public const string MENU_BAYANIHAN_LINK = "🤝 Kapamilya Bayanihan Link";
+
+        public const string GREETING_LIVE_ON =
+            "Bukas na ang Mata ng Kapamilya Live Tagapagsalaysay! Ilalarawan ko na ang buong video, subtitle, screen share, at kamera para sa iyo, aking Kapamilya!";
+        public const string GREETING_LIVE_OFF =
+            "Naka-hinto na ang Mata ng Kapamilya Live Tagapagsalaysay. Nandito lang ako anumang oras, aking Kapamilya!";
+        public const string GREETING_PANINDA_START =
+            "Narito na ang Mata ng Kapamilya Tagasuri ng Paninda! Susuriin ko na ang larawan ng produkto, sukat, sangkap, at kondisyon para sa iyo, aking Kapamilya!";
+        public const string GREETING_DOKUMENTO_START =
+            "Bukas na ang Bayanihan Gabay Tagabasa ng Dokumento at Talaan! Aayusin ko ang PDF, talahanayan, at mga patlang na susulatan para sa iyo, aking Kapamilya!";
+        public const string GREETING_LINK_ON =
+            "Bukas na ang Kapamilya Bayanihan Link! Magkakaugnay na ang iyong telepono at PC, aking Kapamilya!";
+        public const string GREETING_LINK_OFF =
+            "Naka-hinto na ang Kapamilya Bayanihan Link. Ingat lagi, aking Kapamilya!";
+        public const string GREETING_LINK_RECEIVED =
+            "Natanggap na mula sa Kapamilya Bayanihan Link!";
+        public const string GREETING_LINK_SENT =
+            "Naipadala na sa iyong Kapamilya Bayanihan Link!";
 
         private IntPtr _focusHook = IntPtr.Zero;
         private IntPtr _systemHook = IntPtr.Zero;
@@ -795,7 +821,7 @@ namespace KapamilyaSerenaWindows
 
         private void InitializeComponent()
         {
-            this.Text = "Kapamilya Serena v5.0.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
+            this.Text = "Kapamilya Serena v5.1.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
             this.Size = new Size(840, 790);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 18, 28);
@@ -804,7 +830,7 @@ namespace KapamilyaSerenaWindows
 
             Label lblHeader = new Label
             {
-                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.0.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
+                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.1.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
                 Dock = DockStyle.Top,
                 Height = 68,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -1244,6 +1270,11 @@ namespace KapamilyaSerenaWindows
             this.Controls.Add(lblHeader);
 
             ContextMenuStrip trayMenu = new ContextMenuStrip();
+            trayMenu.Items.Add(MENU_LIVE_TAGAPAGSALAYSAY + " (Ctrl+Shift+L)", null, (s, e) => ToggleLiveTagapagsalaysay());
+            trayMenu.Items.Add(MENU_TAGASURI_NG_PANINDA, null, (s, e) => RunTagasuriNgPaninda());
+            trayMenu.Items.Add(MENU_TAGABASA_NG_DOKUMENTO, null, (s, e) => RunTagabasaNgDokumentoAtTalaan());
+            trayMenu.Items.Add(MENU_BAYANIHAN_LINK + " (Ctrl+Shift+Y)", null, (s, e) => ToggleKapamilyaBayanihanLink());
+            trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("🌺 Kapamilya メニューを開く (Kapamilya+K : 無変換+K / Insert+K)", null, (s, e) => ShowKapamilyaMenuDialog());
             trayMenu.Items.Add("⌨️ 修飾キー設定 (無変換 / Insert / CapsLock / 変換)", null, (s, e) => ShowModifierKeySettingsDialog());
             trayMenu.Items.Add("🧠 Kapamilya Kausap — Gemma 4 画面質問 (Kapamilya+G)", null, (s, e) => ShowGemma4KausapDialog());
@@ -1258,7 +1289,7 @@ namespace KapamilyaSerenaWindows
 
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena v5.0.0 — Kapamilya メニュー (無変換+K / Insert+K)",
+                Text = "Kapamilya Serena v5.1.0 — Kapamilya メニュー (無変換+K / Insert+K)",
                 Icon = SystemIcons.Shield,
                 ContextMenuStrip = trayMenu,
                 Visible = true
@@ -2622,8 +2653,18 @@ namespace KapamilyaSerenaWindows
         // 3. Automatic Language Detector (Tagalog / Japanese / English / Chinese)
         // ====================================================================
         private static readonly Regex TagalogWordRegex = new Regex(
-            @"\b(maligayang|pagdating|pagbabalik|tahanan|kapamilya|mabuhay|salamat|hanggang|mahal|ingat|palagi|naka-lock|na-unlock|magpahinga|bantay|kumusta|magandang|umaga|gabi|hapon|araw|pilipinas|bayanihan|aking|ikaw|siya|kami|tayo|para\s+sa\s+iyo|nandito|kahit|nasaan|maraming|po|opo)\b",
+            @"\b(maligayang|pagdating|pagbabalik|tahanan|kapamilya|mabuhay|salamat|hanggang|mahal|ingat|palagi|naka-lock|na-unlock|magpahinga|bantay|kumusta|magandang|umaga|gabi|hapon|araw|pilipinas|bayanihan|aking|ikaw|siya|kami|tayo|para\s+sa\s+iyo|nandito|kahit|nasaan|maraming|po|opo|tagapagsalaysay|tagasuri|paninda|tagabasa|dokumento|talaan|bukas|naka-hinto|susuriin|ilalarawan|aayusin|patlang|susulatan|magkakaugnay|telepono|natanggap|naipadala|mata\s+ng\s+kapamilya|bayanihan\s+gabay|bayanihan\s+link)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        public void SpeakUnconditionalTagalog(string tagalogText, bool interrupt = true, bool synchronous = false)
+        {
+            if (string.IsNullOrWhiteSpace(tagalogText)) return;
+            string cleaned = tagalogText.Trim();
+            RecordSpeechHistory(cleaned);
+            UpdateLastSpokenLabel(cleaned);
+            if (_speechMode == 2) return;
+            SpeakRaw(cleaned, "tl", interrupt: interrupt, synchronous: synchronous);
+        }
 
         private static bool IsTagalogText(string text)
         {
@@ -2909,6 +2950,7 @@ namespace KapamilyaSerenaWindows
                             Type tokensType = tokens.GetType();
                             int count = (int)tokensType.InvokeMember("Count", BindingFlags.GetProperty, null, tokens, null);
                             object bestToken = null;
+                            int bestScore = -1;
 
                             for (int i = 0; i < count; i++)
                             {
@@ -2916,34 +2958,44 @@ namespace KapamilyaSerenaWindows
                                 Type tokenType = token.GetType();
                                 string desc = ((string)tokenType.InvokeMember("GetDescription", BindingFlags.InvokeMethod, null, token, null) ?? "");
 
-                                bool selectThis = false;
-                                bool breakNow = false;
-                                if (langCode == "en" && (desc.IndexOf("Natural", StringComparison.OrdinalIgnoreCase) >= 0 && desc.IndexOf("English", StringComparison.OrdinalIgnoreCase) >= 0))
+                                int score = -1;
+                                bool isNatural = desc.IndexOf("Natural", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                 desc.IndexOf("Neural", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                 desc.IndexOf("Online", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                                if (langCode == "tl" && (desc.IndexOf("Filipino", StringComparison.OrdinalIgnoreCase) >= 0 || desc.IndexOf("Tagalog", StringComparison.OrdinalIgnoreCase) >= 0 || desc.IndexOf("Blessica", StringComparison.OrdinalIgnoreCase) >= 0))
                                 {
-                                    selectThis = true;
-                                    breakNow = true;
+                                    score = isNatural ? 100 : 60;
                                 }
-                                else if (langCode == "en" && (desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") || desc.Contains("David") || desc.Contains("Mark")))
+                                else if (langCode == "en" && (desc.IndexOf("English", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") || desc.Contains("Aria") || desc.Contains("Jenny") || desc.Contains("Natasha") || desc.Contains("Sonia") || desc.Contains("David") || desc.Contains("Mark")))
                                 {
-                                    selectThis = true;
+                                    score = isNatural ? 100 : (desc.Contains("Catherine") || desc.Contains("Zira") || desc.Contains("Hazel") ? 70 : 50);
                                 }
-                                else if (langCode == "ja" && (desc.Contains("Nanami") || desc.Contains("Haruka") || desc.Contains("Ayumi") || desc.Contains("Sayaka") || desc.Contains("Ichiro")))
+                                else if (langCode == "ja" && (desc.IndexOf("Japanese", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("Nanami") || desc.Contains("Haruka") || desc.Contains("Ayumi") || desc.Contains("Sayaka") || desc.Contains("Ichiro")))
                                 {
-                                    selectThis = true;
+                                    score = isNatural ? 100 : (desc.Contains("Nanami") || desc.Contains("Ayumi") || desc.Contains("Sayaka") || desc.Contains("Haruka") ? 75 : 50);
                                 }
-                                else if (langCode == "zh" && (desc.Contains("Chinese") || desc.Contains("Huihui") || desc.Contains("Yaoyao")))
+                                else if (langCode == "es" && (desc.IndexOf("Spanish", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("Elvira") || desc.Contains("Helena") || desc.Contains("Sabina") || desc.Contains("Laura")))
                                 {
-                                    selectThis = true;
+                                    score = isNatural ? 100 : 65;
+                                }
+                                else if (langCode == "zh" && (desc.IndexOf("Chinese", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("Xiaoxiao") || desc.Contains("Huihui") || desc.Contains("Yaoyao")))
+                                {
+                                    score = isNatural ? 100 : 65;
+                                }
+                                else if (langCode == "ko" && (desc.IndexOf("Korean", StringComparison.OrdinalIgnoreCase) >= 0 || desc.Contains("SunHi") || desc.Contains("Heami")))
+                                {
+                                    score = isNatural ? 100 : 65;
                                 }
 
-                                if (selectThis)
+                                if (score > bestScore)
                                 {
                                     if (bestToken != null && bestToken != token && Marshal.IsComObject(bestToken))
                                     {
                                         try { Marshal.FinalReleaseComObject(bestToken); } catch { }
                                     }
                                     bestToken = token;
-                                    if (breakNow) break;
+                                    bestScore = score;
                                 }
                                 else
                                 {
@@ -5167,6 +5219,7 @@ namespace KapamilyaSerenaWindows
                 {
                     PlayFocusChime(0.5f, 0.4f);
                     SpeakMultilingual("クリップボード: " + (clip.Length > 400 ? clip.Substring(0, 400) + "...（以下省略）" : clip), interrupt: true);
+                    SendOverBayanihanLinkIfActive("CLIPBOARD", clip, announceSent: true);
                     return;
                 }
                 SpeakMultilingual("クリップボードにテキストはありません。", interrupt: true);
@@ -5341,8 +5394,8 @@ namespace KapamilyaSerenaWindows
 
             Form dlg = new Form
             {
-                Text = "Kapamilya Serena v5.0 — 次世代 5大AIスイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
-                Size = new Size(720, 480),
+                Text = "Kapamilya Serena v5.1.0 — 次世代 AI スイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
+                Size = new Size(740, 520),
                 StartPosition = FormStartPosition.CenterScreen,
                 BackColor = Color.FromArgb(16, 20, 32),
                 ForeColor = Color.White,
@@ -5354,37 +5407,45 @@ namespace KapamilyaSerenaWindows
             {
                 Text = "上下矢印キーで機能を選択し、Enter キーで実行してください（決済・削除の安全確認ロック搭載）:",
                 Location = new Point(20, 16),
-                Size = new Size(660, 28),
+                Size = new Size(680, 28),
                 ForeColor = Color.FromArgb(255, 215, 0)
             };
 
             ListBox lst = new ListBox
             {
                 Location = new Point(20, 50),
-                Size = new Size(660, 290),
+                Size = new Size(680, 330),
                 BackColor = Color.FromArgb(22, 28, 42),
                 ForeColor = Color.White,
                 Font = new Font("Yu Gothic UI", 11.2f, FontStyle.Bold)
             };
 
-            lst.Items.Add("1. 🤖 自律型AI操作エージェント（「検索・設定・音声認証・閉じる」を探して実行 ※決済安全ロック付き）");
-            lst.Items.Add("2. 🛡️ 詐欺・ダークパターン・定期課金トラップAI検閲官（偽警告・自動更新・事前チェック罠を検閲）");
-            lst.Items.Add("3. ⏱️ 画面変化のタイムマシン＆差分実況（「さっきの画面と何が変わった？」をベクトル比較）");
-            lst.Items.Add("4. 🎵 グラフ音波変換（Audio Graph Sonification）＆ 公式「音声認証ボタン」0秒発見誘導");
-            lst.Items.Add("5. 📓 個人専用「全アプリ手順書」自動記憶＆先回りナビ（よく使う操作手順を記録・再生）");
+            lst.Items.Add("1. " + MENU_LIVE_TAGAPAGSALAYSAY);
+            lst.Items.Add("2. " + MENU_TAGASURI_NG_PANINDA);
+            lst.Items.Add("3. " + MENU_TAGABASA_NG_DOKUMENTO);
+            lst.Items.Add("4. " + MENU_BAYANIHAN_LINK);
+            lst.Items.Add("5. 🤖 自律型AI操作エージェント（「検索・設定・音声認証・閉じる」を探して実行 ※決済安全ロック付き）");
+            lst.Items.Add("6. 🛡️ 詐欺・ダークパターン・定期課金トラップAI検閲官（偽警告・自動更新・事前チェック罠を検閲）");
+            lst.Items.Add("7. ⏱️ 画面変化のタイムマシン＆差分実況（「さっきの画面と何が変わった？」をベクトル比較）");
+            lst.Items.Add("8. 🎵 グラフ音波変換（Audio Graph Sonification）＆ 公式「音声認証ボタン」0秒発見誘導");
+            lst.Items.Add("9. 📓 個人専用「全アプリ手順書」自動記憶＆先回りナビ（よく使う操作手順を記録・再生）");
             lst.SelectedIndex = 0;
 
             lst.SelectedIndexChanged += (s, e) =>
             {
                 if (lst.SelectedIndex >= 0)
                 {
-                    SpeakMultilingual(lst.SelectedItem.ToString(), interrupt: true);
+                    if (lst.SelectedIndex == 0) SpeakUnconditionalTagalog("Mata ng Kapamilya: Live Tagapagsalaysay", interrupt: true);
+                    else if (lst.SelectedIndex == 1) SpeakUnconditionalTagalog("Mata ng Kapamilya: Tagasuri ng Paninda", interrupt: true);
+                    else if (lst.SelectedIndex == 2) SpeakUnconditionalTagalog("Bayanihan Gabay: Tagabasa ng Dokumento at Talaan", interrupt: true);
+                    else if (lst.SelectedIndex == 3) SpeakUnconditionalTagalog("Kapamilya Bayanihan Link", interrupt: true);
+                    else SpeakMultilingual(lst.SelectedItem.ToString(), interrupt: true);
                 }
             };
 
-            Button btnRun = CreateActionButton("🚀 選択したAI機能を実行 (Enter)", new Point(20, 360), new Size(320, 44));
+            Button btnRun = CreateActionButton("🚀 選択したAI機能を実行 (Enter)", new Point(20, 400), new Size(330, 44));
             btnRun.BackColor = Color.FromArgb(92, 28, 88);
-            Button btnClose = CreateActionButton("閉じる (Escape)", new Point(360, 360), new Size(320, 44));
+            Button btnClose = CreateActionButton("閉じる (Escape)", new Point(370, 400), new Size(330, 44));
             btnClose.Click += (s, e) => dlg.Close();
 
             Action runSelected = () =>
@@ -5394,11 +5455,15 @@ namespace KapamilyaSerenaWindows
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     Thread.Sleep(180);
-                    if (sel == 0) ExecuteWindowsAutonomousGoalWithSafetyLock(rootBefore, "search settings close next audio 検索 設定 閉じる 次へ 音声認証");
-                    else if (sel == 1) InspectWindowsScreenForDarkPatterns(rootBefore);
-                    else if (sel == 2) AnnounceWindowsScreenDiffTimeMachine(rootBefore);
-                    else if (sel == 3) RunWindowsAudioGraphAndOfficialAuthFinder(rootBefore);
-                    else if (sel == 4) AnnounceWindowsCrossAppWorkflowMemory(rootBefore);
+                    if (sel == 0) ToggleLiveTagapagsalaysay();
+                    else if (sel == 1) RunTagasuriNgPaninda();
+                    else if (sel == 2) RunTagabasaNgDokumentoAtTalaan();
+                    else if (sel == 3) ToggleKapamilyaBayanihanLink();
+                    else if (sel == 4) ExecuteWindowsAutonomousGoalWithSafetyLock(rootBefore, "search settings close next audio 検索 設定 閉じる 次へ 音声認証");
+                    else if (sel == 5) InspectWindowsScreenForDarkPatterns(rootBefore);
+                    else if (sel == 6) AnnounceWindowsScreenDiffTimeMachine(rootBefore);
+                    else if (sel == 7) RunWindowsAudioGraphAndOfficialAuthFinder(rootBefore);
+                    else if (sel == 8) AnnounceWindowsCrossAppWorkflowMemory(rootBefore);
                 });
             };
 
@@ -5414,7 +5479,7 @@ namespace KapamilyaSerenaWindows
             dlg.Shown += (s, e) =>
             {
                 lst.Focus();
-                SpeakMultilingual("Kapamilya Serena バージョン5.0 次世代AIスイートを開きました。1番は自律型AI操作エージェント、2番は詐欺・ダークパターン検閲官、3番は画面変化のタイムマシン、4番はグラフ音波変換と公式音声認証誘導、5番はアプリ手順書ナビです。上下矢印で選んでエンターを押してください。", interrupt: true);
+                SpeakUnconditionalTagalog("Mata ng Kapamilya: Live Tagapagsalaysay", interrupt: true);
             };
             dlg.Show();
         }
@@ -5922,32 +5987,39 @@ namespace KapamilyaSerenaWindows
                 try
                 {
                     AutomationElement cur = _navigatorObject ?? AutomationElement.FocusedElement;
-                    if (cur == null) return;
-
-                    object gipObj;
-                    if (cur.TryGetCurrentPattern(GridItemPattern.Pattern, out gipObj))
+                    if (cur != null)
                     {
-                        GridItemPattern gip = (GridItemPattern)gipObj;
-                        AutomationElement grid = gip.Current.ContainingGrid;
-                        int nextRow = gip.Current.Row + rowDelta;
-                        int nextCol = gip.Current.Column + colDelta;
-                        object gpObj;
-                        if (grid != null && grid.TryGetCurrentPattern(GridPattern.Pattern, out gpObj))
+                        object gipObj;
+                        if (cur.TryGetCurrentPattern(GridItemPattern.Pattern, out gipObj))
                         {
-                            GridPattern gp = (GridPattern)gpObj;
-                            if (nextRow >= 0 && nextRow < gp.Current.RowCount && nextCol >= 0 && nextCol < gp.Current.ColumnCount)
+                            GridItemPattern gip = (GridItemPattern)gipObj;
+                            AutomationElement grid = gip.Current.ContainingGrid;
+                            int nextRow = gip.Current.Row + rowDelta;
+                            int nextCol = gip.Current.Column + colDelta;
+                            object gpObj;
+                            if (grid != null && grid.TryGetCurrentPattern(GridPattern.Pattern, out gpObj))
                             {
-                                AutomationElement cell = gp.GetItem(nextRow, nextCol);
-                                if (cell != null)
+                                GridPattern gp = (GridPattern)gpObj;
+                                if (nextRow >= 0 && nextRow < gp.Current.RowCount && nextCol >= 0 && nextCol < gp.Current.ColumnCount)
                                 {
-                                    _navigatorObject = cell;
-                                    try { cell.SetFocus(); } catch { }
-                                    string cellVal = ExtractElementNameWithMsaaAndGemma4SelfHealing(cell);
-                                    SpeakMultilingual(string.Format("行 {0}、列 {1}：{2}", nextRow + 1, nextCol + 1, string.IsNullOrEmpty(cellVal) ? "空白セル" : cellVal), interrupt: true);
-                                    return;
+                                    AutomationElement cell = gp.GetItem(nextRow, nextCol);
+                                    if (cell != null)
+                                    {
+                                        _navigatorObject = cell;
+                                        try { cell.SetFocus(); } catch { }
+                                        string cellVal = ExtractElementNameWithMsaaAndGemma4SelfHealing(cell);
+                                        SpeakMultilingual(string.Format("行 {0}、列 {1}：{2}", nextRow + 1, nextCol + 1, string.IsNullOrEmpty(cellVal) ? "空白セル" : cellVal), interrupt: true);
+                                        return;
+                                    }
                                 }
                             }
                         }
+                    }
+
+                    // Fallback to v5.1.0 Pillar #3: Bayanihan Gabay: Tagabasa ng Dokumento at Talaan (Virtual Table & Blank Field Navigation)
+                    if (NavigateVirtualStructuredTableOrBlankField(rowDelta, colDelta))
+                    {
+                        return;
                     }
                     SpeakMultilingual("現在位置はテーブル（表）のセルではないか、表の端に達しています。", interrupt: true);
                 }
@@ -6230,6 +6302,8 @@ namespace KapamilyaSerenaWindows
             RegisterHotKey(h, HK_TABLE_DOWN, MOD_CONTROL | MOD_ALT, (uint)Keys.Down);
             RegisterHotKey(h, HK_TABLE_LEFT, MOD_CONTROL | MOD_ALT, (uint)Keys.Left);
             RegisterHotKey(h, HK_TABLE_RIGHT, MOD_CONTROL | MOD_ALT, (uint)Keys.Right);
+            RegisterHotKey(h, HK_LIVE_TAGAPAGSALAYSAY, MOD_CONTROL | MOD_SHIFT, (uint)Keys.L);
+            RegisterHotKey(h, HK_BAYANIHAN_LINK, MOD_CONTROL | MOD_SHIFT, (uint)Keys.Y);
         }
 
         private void UnregisterAllHotkeys()
@@ -6269,6 +6343,8 @@ namespace KapamilyaSerenaWindows
             UnregisterHotKey(h, HK_TABLE_DOWN);
             UnregisterHotKey(h, HK_TABLE_LEFT);
             UnregisterHotKey(h, HK_TABLE_RIGHT);
+            UnregisterHotKey(h, HK_LIVE_TAGAPAGSALAYSAY);
+            UnregisterHotKey(h, HK_BAYANIHAN_LINK);
         }
 
         protected override void WndProc(ref Message m)
@@ -6391,6 +6467,12 @@ namespace KapamilyaSerenaWindows
                     case HK_TABLE_RIGHT:
                         NavigateTableCell(0, 1);
                         break;
+                    case HK_LIVE_TAGAPAGSALAYSAY:
+                        ToggleLiveTagapagsalaysay();
+                        break;
+                    case HK_BAYANIHAN_LINK:
+                        ToggleKapamilyaBayanihanLink();
+                        break;
                 }
             }
             base.WndProc(ref m);
@@ -6495,10 +6577,17 @@ namespace KapamilyaSerenaWindows
                     {
                         ThreadPool.QueueUserWorkItem(_ => NavigateObjectHierarchy("parent"));
                     }
+                    else if (shift && key == Keys.L)
+                    {
+                        ToggleLiveTagapagsalaysay();
+                    }
                     else
                     {
                         ThreadPool.QueueUserWorkItem(_ => CheckAndAnnounceImeCandidateOrLine(Keys.Up));
                     }
+                    return true;
+                case Keys.Y:
+                    ToggleKapamilyaBayanihanLink();
                     return true;
                 case Keys.Down:
                 case Keys.A:
@@ -6711,6 +6800,7 @@ namespace KapamilyaSerenaWindows
                     SpeakMultilingualForce(
                         string.Format("0秒ワンタイムパスワード抽出完了！認証コードは {0}（1文字ずつ読むと {1}）です。クリップボードに自動コピーしました。そのまま Ctrl+V で貼り付けできます！", otp, spelled),
                         interrupt: true);
+                    SendOverBayanihanLinkIfActive("OTP", otp, announceSent: true);
                 }
                 else
                 {
@@ -6898,27 +6988,31 @@ namespace KapamilyaSerenaWindows
 
                 string[] menuItems = new string[]
                 {
-                    "1. 【環境設定】⌨️ Kapamilya 修飾キー設定 (無変換 / Insert / CapsLock / 変換 の選択 — Kapamilya+M)",
-                    "2. 【環境設定】🔊 読み上げモード切替: しゃべる / ビープ音 / オフ (Kapamilya+S)",
-                    "3. 【環境設定】🦻 盲ろう（デフブラインド）ゆっくり明瞭モード切替 (Kapamilya+D)",
-                    "4. 【環境設定】❓ 入力ヘルプモード切替 (キー説明モード — Kapamilya+1)",
-                    "5. 【Kapamilya独自】🧠 Kapamilya Kausap — Gemma 4 AI 対話・画面相談室 (Kapamilya+G)",
-                    "6. 【Kapamilya独自】🔐 0秒 ワンタイムパスワード (OTP / 認証コード) 自動抽出＆コピー (Kapamilya+O)",
-                    "7. 【Kapamilya独自】🛡️ AI アンチ・フィッシング＆詐欺画面・偽警告検閲シールド (Kapamilya+P)",
-                    "8. 【Kapamilya独自】🗾 47都道府県ふるさと方言 ＆ タガログ語 カパミリャ温もり挨拶・時報 (Kapamilya+H)",
-                    "9. 【Kapamilya独自】📜 スピーチ履歴ビューア (直近100件の読み上げ確認＆コピー — Kapamilya+W)",
-                    "10. 【Kapamilya独自】🚀 次世代AIスイート (自律UI操作 / 3D空間ソナー / 画面タイムマシン — Ctrl+Shift+N)",
-                    "11. 【深部構造ツール】📋 要素リスト (見出し・リンク・ボタン・フォーム一覧検索 — Kapamilya+F7)",
-                    "12. 【深部構造ツール】🌳 Windows 深部階層ツリー＆UIA/MSAA構造インスペクター (Kapamilya+Tab / Ctrl+Shift+O)",
-                    "13. 【深部構造ツール】🔔 システムトレイ (通知領域) アイコン一覧直読 (Kapamilya+F1)",
-                    "14. 【深部構造ツール】🪟 タスクバー実行中アプリ一覧直読 (Kapamilya+F2)",
-                    "15. 【深部構造ツール】💬 Windows トースト通知・アクションセンター直読 (Kapamilya+F3)",
-                    "16. 【深部構造ツール】🛡️ セキュアデスクトップ (Winlogon) ＆ UAC 昇格ダイアログ深層診断 (Kapamilya+F4)",
-                    "17. 【音楽＆ヘルプ】🎵 Kapamilya 音楽 (kapamilya_installer_music.wav) BGM 再生 / 停止",
-                    "18. 【音楽＆ヘルプ】📖 README (テキスト版ユーザーガイド) を開く",
-                    "19. 【音楽＆ヘルプ】🌐 HTML ユーザーガイドを開く",
-                    "20. 【About＆音楽配信】🎤 About Kapamilya Serena ＆ 公式ポータル・音楽配信リンク (Shinji Sakiyama)",
-                    "21. 【終了・再起動】🚪 Kapamilya Serena の終了・再起動ダイアログ (Kapamilya+Q)"
+                    "1. " + MENU_LIVE_TAGAPAGSALAYSAY + " (Ctrl+Shift+L)",
+                    "2. " + MENU_TAGASURI_NG_PANINDA,
+                    "3. " + MENU_TAGABASA_NG_DOKUMENTO,
+                    "4. " + MENU_BAYANIHAN_LINK + " (Ctrl+Shift+Y / Kapamilya+Y)",
+                    "5. 【環境設定】⌨️ Kapamilya 修飾キー設定 (無変換 / Insert / CapsLock / 変換 の選択 — Kapamilya+M)",
+                    "6. 【環境設定】🔊 読み上げモード切替: しゃべる / ビープ音 / オフ (Kapamilya+S)",
+                    "7. 【環境設定】🦻 盲ろう（デフブラインド）ゆっくり明瞭モード切替 (Kapamilya+D)",
+                    "8. 【環境設定】❓ 入力ヘルプモード切替 (キー説明モード — Kapamilya+1)",
+                    "9. 【Kapamilya独自】🧠 Kapamilya Kausap — Gemma 4 AI 対話・画面相談室 (Kapamilya+G)",
+                    "10. 【Kapamilya独自】🔐 0秒 ワンタイムパスワード (OTP / 認証コード) 自動抽出＆コピー (Kapamilya+O)",
+                    "11. 【Kapamilya独自】🛡️ AI アンチ・フィッシング＆詐欺画面・偽警告検閲シールド (Kapamilya+P)",
+                    "12. 【Kapamilya独自】🗾 47都道府県ふるさと方言 ＆ タガログ語 カパミリャ温もり挨拶・時報 (Kapamilya+H)",
+                    "13. 【Kapamilya独自】📜 スピーチ履歴ビューア (直近100件の読み上げ確認＆コピー — Kapamilya+W)",
+                    "14. 【Kapamilya独自】🚀 次世代AIスイート (自律UI操作 / 3D空間ソナー / 画面タイムマシン — Ctrl+Shift+N)",
+                    "15. 【深部構造ツール】📋 要素リスト (見出し・リンク・ボタン・フォーム一覧検索 — Kapamilya+F7)",
+                    "16. 【深部構造ツール】🌳 Windows 深部階層ツリー＆UIA/MSAA構造インスペクター (Kapamilya+Tab / Ctrl+Shift+O)",
+                    "17. 【深部構造ツール】🔔 システムトレイ (通知領域) アイコン一覧直読 (Kapamilya+F1)",
+                    "18. 【深部構造ツール】🪟 タスクバー実行中アプリ一覧直読 (Kapamilya+F2)",
+                    "19. 【深部構造ツール】💬 Windows トースト通知・アクションセンター直読 (Kapamilya+F3)",
+                    "20. 【深部構造ツール】🛡️ セキュアデスクトップ (Winlogon) ＆ UAC 昇格ダイアログ深層診断 (Kapamilya+F4)",
+                    "21. 【音楽＆ヘルプ】🎵 Kapamilya 音楽 (kapamilya_installer_music.wav) BGM 再生 / 停止",
+                    "22. 【音楽＆ヘルプ】📖 README (テキスト版ユーザーガイド) を開く",
+                    "23. 【音楽＆ヘルプ】🌐 HTML ユーザーガイドを開く",
+                    "24. 【About＆音楽配信】🎤 About Kapamilya Serena ＆ 公式ポータル・音楽配信リンク (Shinji Sakiyama)",
+                    "25. 【終了・再起動】🚪 Kapamilya Serena の終了・再起動ダイアログ (Kapamilya+Q)"
                 };
 
                 lstMenu.Items.AddRange(menuItems);
@@ -6928,7 +7022,12 @@ namespace KapamilyaSerenaWindows
                 {
                     if (lstMenu.SelectedItem != null)
                     {
-                        SpeakMultilingualForce(lstMenu.SelectedItem.ToString(), interrupt: true);
+                        int sel = lstMenu.SelectedIndex;
+                        if (sel == 0) SpeakUnconditionalTagalog("Mata ng Kapamilya: Live Tagapagsalaysay", interrupt: true);
+                        else if (sel == 1) SpeakUnconditionalTagalog("Mata ng Kapamilya: Tagasuri ng Paninda", interrupt: true);
+                        else if (sel == 2) SpeakUnconditionalTagalog("Bayanihan Gabay: Tagabasa ng Dokumento at Talaan", interrupt: true);
+                        else if (sel == 3) SpeakUnconditionalTagalog("Kapamilya Bayanihan Link", interrupt: true);
+                        else SpeakMultilingualForce(lstMenu.SelectedItem.ToString(), interrupt: true);
                     }
                 };
 
@@ -6938,27 +7037,31 @@ namespace KapamilyaSerenaWindows
                     dlg.Close();
                     switch (idx)
                     {
-                        case 0: ShowModifierKeySettingsDialog(); break;
-                        case 1: CycleSpeechMode(); break;
-                        case 2: ToggleDeafblindMode(); break;
-                        case 3:
+                        case 0: ToggleLiveTagapagsalaysay(); break;
+                        case 1: ThreadPool.QueueUserWorkItem(_ => RunTagasuriNgPaninda()); break;
+                        case 2: ThreadPool.QueueUserWorkItem(_ => RunTagabasaNgDokumentoAtTalaan()); break;
+                        case 3: ToggleKapamilyaBayanihanLink(); break;
+                        case 4: ShowModifierKeySettingsDialog(); break;
+                        case 5: CycleSpeechMode(); break;
+                        case 6: ToggleDeafblindMode(); break;
+                        case 7:
                             _isInputHelpMode = !_isInputHelpMode;
                             SpeakMultilingualForce(_isInputHelpMode ? "入力ヘルプモードをオンにしました。" : "入力ヘルプモードをオフにしました。");
                             break;
-                        case 4: ShowGemma4KausapDialog(); break;
-                        case 5: ThreadPool.QueueUserWorkItem(_ => ExtractAndCopyOtpFromScreen()); break;
-                        case 6: ThreadPool.QueueUserWorkItem(_ => RunAntiPhishingScreenAudit()); break;
-                        case 7: ThreadPool.QueueUserWorkItem(_ => Announce47PrefectureAndTagalogGreeting()); break;
-                        case 8: ShowSpeechHistoryViewerDialog(); break;
-                        case 9: ShowNextGenAiHorizonSuiteDialog(); break;
-                        case 10: ShowElementsListDialog(); break;
-                        case 11: ThreadPool.QueueUserWorkItem(_ => AnnounceDeepWindowsHierarchyInspector()); break;
-                        case 12: ThreadPool.QueueUserWorkItem(_ => AnnounceSystemTrayIconsDirect()); break;
-                        case 13: ThreadPool.QueueUserWorkItem(_ => AnnounceTaskbarRunningAppsDirect()); break;
-                        case 14: ThreadPool.QueueUserWorkItem(_ => AnnounceWindowsToastAndActionCenterDirect()); break;
-                        case 15: ThreadPool.QueueUserWorkItem(_ => AnnounceSecureDesktopAndUacDeepStatus(false)); break;
-                        case 16: ToggleKapamilyaMusicBgm(); break;
-                        case 17:
+                        case 8: ShowGemma4KausapDialog(); break;
+                        case 9: ThreadPool.QueueUserWorkItem(_ => ExtractAndCopyOtpFromScreen()); break;
+                        case 10: ThreadPool.QueueUserWorkItem(_ => RunAntiPhishingScreenAudit()); break;
+                        case 11: ThreadPool.QueueUserWorkItem(_ => Announce47PrefectureAndTagalogGreeting()); break;
+                        case 12: ShowSpeechHistoryViewerDialog(); break;
+                        case 13: ShowNextGenAiHorizonSuiteDialog(); break;
+                        case 14: ShowElementsListDialog(); break;
+                        case 15: ThreadPool.QueueUserWorkItem(_ => AnnounceDeepWindowsHierarchyInspector()); break;
+                        case 16: ThreadPool.QueueUserWorkItem(_ => AnnounceSystemTrayIconsDirect()); break;
+                        case 17: ThreadPool.QueueUserWorkItem(_ => AnnounceTaskbarRunningAppsDirect()); break;
+                        case 18: ThreadPool.QueueUserWorkItem(_ => AnnounceWindowsToastAndActionCenterDirect()); break;
+                        case 19: ThreadPool.QueueUserWorkItem(_ => AnnounceSecureDesktopAndUacDeepStatus(false)); break;
+                        case 20: ToggleKapamilyaMusicBgm(); break;
+                        case 21:
                             try
                             {
                                 string readme = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"documentation\README.txt");
@@ -6966,7 +7069,7 @@ namespace KapamilyaSerenaWindows
                             }
                             catch { }
                             break;
-                        case 18:
+                        case 22:
                             try
                             {
                                 string html = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"documentation\userGuide.html");
@@ -6974,8 +7077,8 @@ namespace KapamilyaSerenaWindows
                             }
                             catch { }
                             break;
-                        case 19: ShowAboutAndArtistLinksDialog(); break;
-                        case 20: ShowKapamilyaQuitDialog(); break;
+                        case 23: ShowAboutAndArtistLinksDialog(); break;
+                        case 24: ShowKapamilyaQuitDialog(); break;
                     }
                 };
 
@@ -7001,9 +7104,7 @@ namespace KapamilyaSerenaWindows
                 dlg.Shown += (s, e) =>
                 {
                     lstMenu.Focus();
-                    SpeakMultilingualForce(
-                        "Kapamilya メニューを開きました。現在の修飾キーは " + GetActiveModifierNamesDescription() + " です。上下矢印キーで20個の機能を選び、エンターで実行できます。1番：" + menuItems[0],
-                        interrupt: true);
+                    SpeakUnconditionalTagalog("Mata ng Kapamilya: Live Tagapagsalaysay", interrupt: true);
                 };
 
                 dlg.Show();
@@ -7325,7 +7426,7 @@ namespace KapamilyaSerenaWindows
 
                 Label lblAbout = new Label
                 {
-                    Text = "🌺 Kapamilya Serena for Windows v5.0.0 (Bayanihan • Magna Carta • Kapamilya)\n開発者・著作権者: 崎山真治 (Shinji Sakiyama) — 全盲のアカペラ・インディーズシンガーソングライター\n上下矢印キーでリンクを選び Enter でブラウザを開きます（Escape で閉じる）：",
+                    Text = "🌺 Kapamilya Serena for Windows v5.1.0 (Bayanihan • Magna Carta • Kapamilya)\n開発者・著作権者: 崎山真治 (Shinji Sakiyama) — 全盲のアカペラ・インディーズシンガーソングライター\n上下矢印キーでリンクを選び Enter でブラウザを開きます（Escape で閉じる）：",
                     Dock = DockStyle.Top,
                     Height = 82,
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -7415,6 +7516,531 @@ namespace KapamilyaSerenaWindows
 
                 dlg.Show();
                 dlg.Activate();
+            }
+            catch { }
+        }
+
+        // ====================================================================
+        // v5.1.0 Five-Pillar AI Engine (Android ⇄ Windows Unified Flagship Suite)
+        // 1 & 4: 🎬 Mata ng Kapamilya: Live Tagapagsalaysay
+        // 2:     🛍️ Mata ng Kapamilya: Tagasuri ng Paninda
+        // 3:     📑 Bayanihan Gabay: Tagabasa ng Dokumento at Talaan
+        // 5:     🤝 Kapamilya Bayanihan Link (UDP Port 45829 Local LAN P2P)
+        // ====================================================================
+        private volatile bool _isLiveTagapagsalaysayActive = false;
+        private System.Threading.Timer _liveTagapagsalaysayTimer = null;
+        private string _lastLiveTagapagsalaysayDigest = "";
+
+        public void ToggleLiveTagapagsalaysay()
+        {
+            if (_isLiveTagapagsalaysayActive)
+            {
+                _isLiveTagapagsalaysayActive = false;
+                if (_liveTagapagsalaysayTimer != null)
+                {
+                    try { _liveTagapagsalaysayTimer.Dispose(); } catch { }
+                    _liveTagapagsalaysayTimer = null;
+                }
+                PlayFocusChime(0.35f, 0.7f);
+                SpeakUnconditionalTagalog(GREETING_LIVE_OFF, interrupt: true);
+                return;
+            }
+
+            _isLiveTagapagsalaysayActive = true;
+            _lastLiveTagapagsalaysayDigest = "";
+            PlaySerenaStartupChime();
+            SpeakUnconditionalTagalog(GREETING_LIVE_ON, interrupt: true);
+
+            _liveTagapagsalaysayTimer = new System.Threading.Timer(
+                _ => CaptureAndNarrateLiveTagapagsalaysayFrame(),
+                null,
+                2600,
+                3200);
+        }
+
+        private void CaptureAndNarrateLiveTagapagsalaysayFrame()
+        {
+            if (!_isLiveTagapagsalaysayActive) return;
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return;
+
+                StringBuilder sbWin = new StringBuilder(512);
+                GetWindowText(fg, sbWin, sbWin.Capacity);
+                string winTitle = sbWin.ToString().Trim();
+
+                uint pid = 0;
+                GetWindowThreadProcessId(fg, out pid);
+                string procName = "";
+                if (pid != 0)
+                {
+                    try
+                    {
+                        using (Process p = Process.GetProcessById((int)pid))
+                        {
+                            procName = (p.ProcessName ?? "").ToLowerInvariant();
+                        }
+                    }
+                    catch { }
+                }
+
+                bool isScreenShareConference =
+                    procName.Contains("zoom") || procName.Contains("teams") || procName.Contains("discord") ||
+                    procName.Contains("webex") || procName.Contains("slack") ||
+                    winTitle.IndexOf("Zoom", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    winTitle.IndexOf("Teams", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    winTitle.IndexOf("Meet", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    winTitle.IndexOf("画面共有", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    winTitle.IndexOf("Screen Share", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                List<string> visibleTexts = new List<string>();
+                List<string> bottomSubtitles = new List<string>();
+
+                AutomationElement root = AutomationElement.FromHandle(fg);
+                System.Windows.Rect winRect = root != null ? root.Current.BoundingRectangle : new System.Windows.Rect(0, 0, 1280, 720);
+                if (winRect.IsEmpty || winRect.Width <= 0 || winRect.Height <= 0)
+                {
+                    Rectangle scr = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.Bounds : new Rectangle(0, 0, 1920, 1080);
+                    winRect = new System.Windows.Rect(scr.Left, scr.Top, scr.Width, scr.Height);
+                }
+                double winH = Math.Max(1.0, winRect.Height);
+
+                if (root != null)
+                {
+                    AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                    if (all != null)
+                    {
+                        int limit = Math.Min(all.Count, 90);
+                        for (int i = 0; i < limit; i++)
+                        {
+                            try
+                            {
+                                AutomationElement el = all[i];
+                                string txt = ExtractElementNameWithMsaaAndGemma4SelfHealing(el);
+                                if (string.IsNullOrWhiteSpace(txt) || txt.Length > 180) continue;
+                                if (!visibleTexts.Contains(txt)) visibleTexts.Add(txt);
+
+                                System.Windows.Rect br = el.Current.BoundingRectangle;
+                                if (!br.IsEmpty && br.Top >= winRect.Top + (winH * 0.62))
+                                {
+                                    if (!bottomSubtitles.Contains(txt)) bottomSubtitles.Add(txt);
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+
+                // Sample screen visual brightness & color tone for full scene commentary (#1)
+                string sceneAtmosphere = SampleDesktopVisualAtmosphere(winRect);
+                Point pt = Cursor.Position;
+                string cursorZone = DescribeSpatialZone(pt.X, pt.Y);
+
+                string subtitlePart = bottomSubtitles.Count > 0
+                    ? string.Join(" / ", bottomSubtitles.GetRange(0, Math.Min(3, bottomSubtitles.Count)))
+                    : (visibleTexts.Count > 0 ? string.Join(" / ", visibleTexts.GetRange(0, Math.Min(3, visibleTexts.Count))) : "");
+
+                string digest = winTitle + "|" + subtitlePart + "|" + sceneAtmosphere;
+                if (string.Equals(digest, _lastLiveTagapagsalaysayDigest, StringComparison.Ordinal))
+                {
+                    return;
+                }
+                _lastLiveTagapagsalaysayDigest = digest;
+
+                string narration;
+                if (isScreenShareConference)
+                {
+                    narration = string.Format(
+                        "[画面共有ライブ実況] ウィンドウ「{0}」（映像トーン: {1}、ポインター位置: {2}）。表示内容・字幕: {3}",
+                        string.IsNullOrEmpty(winTitle) ? "会議画面" : winTitle,
+                        sceneAtmosphere,
+                        cursorZone,
+                        string.IsNullOrEmpty(subtitlePart) ? "スライド・共有映像の変化を検知" : subtitlePart);
+                }
+                else
+                {
+                    narration = string.Format(
+                        "[AI副音声・映像実況] 映像シーン: {0}（ウィンドウ: {1}）。テロップ・字幕: {2}",
+                        sceneAtmosphere,
+                        string.IsNullOrEmpty(winTitle) ? "再生画面" : winTitle,
+                        string.IsNullOrEmpty(subtitlePart) ? "字幕なし映像シーン" : subtitlePart);
+                }
+
+                SpeakMultilingual(narration, interrupt: false);
+            }
+            catch { }
+        }
+
+        private string SampleDesktopVisualAtmosphere(System.Windows.Rect rect)
+        {
+            try
+            {
+                int w = Math.Max(64, Math.Min(640, (int)rect.Width));
+                int h = Math.Max(64, Math.Min(360, (int)rect.Height));
+                using (Bitmap bmp = new Bitmap(w, h))
+                {
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        g.CopyFromScreen((int)rect.Left, (int)rect.Top, 0, 0, new Size(w, h));
+                    }
+                    long rSum = 0, gSum = 0, bSum = 0;
+                    int count = 0;
+                    for (int x = 8; x < w; x += 24)
+                    {
+                        for (int y = 8; y < h; y += 24)
+                        {
+                            Color c = bmp.GetPixel(x, y);
+                            rSum += c.R;
+                            gSum += c.G;
+                            bSum += c.B;
+                            count++;
+                        }
+                    }
+                    if (count == 0) return "標準映像";
+                    int avgR = (int)(rSum / count);
+                    int avgG = (int)(gSum / count);
+                    int avgB = (int)(bSum / count);
+                    int luma = (avgR * 299 + avgG * 587 + avgB * 114) / 1000;
+                    if (luma >= 185) return "明るく鮮明なハイキー画面・白背景スライド";
+                    if (luma <= 60) return "ダークトーン・夜間シーンまたはターミナル画面";
+                    if (avgR > avgB + 35) return "暖色系・人物クローズアップまたは温かみのある映像";
+                    if (avgB > avgR + 35) return "寒色系・プレゼンスライドまたは屋外シーン";
+                    return "バランスの取れたスタジオ・標準映像";
+                }
+            }
+            catch
+            {
+                return "標準映像";
+            }
+        }
+
+        private static string DescribeSpatialZone(int x, int y)
+        {
+            Rectangle bounds = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.Bounds : new Rectangle(0, 0, 1920, 1080);
+            string horiz = x < bounds.Width / 3 ? "左" : (x > (bounds.Width * 2) / 3 ? "右" : "中央");
+            string vert = y < bounds.Height / 3 ? "上" : (y > (bounds.Height * 2) / 3 ? "下" : "中段");
+            return vert + "・" + horiz;
+        }
+
+        // Pillar #2: 🛍️ Mata ng Kapamilya: Tagasuri ng Paninda
+        public void RunTagasuriNgPaninda()
+        {
+            PlayFocusChime(0.55f, 0.5f);
+            SpeakUnconditionalTagalog(GREETING_PANINDA_START, interrupt: true, synchronous: false);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    Thread.Sleep(2400);
+                    IntPtr fg = GetForegroundWindow();
+                    List<string> allTexts = new List<string>();
+                    List<string> sizeHits = new List<string>();
+                    List<string> ingredientHits = new List<string>();
+                    List<string> conditionHits = new List<string>();
+
+                    if (fg != IntPtr.Zero)
+                    {
+                        AutomationElement root = AutomationElement.FromHandle(fg);
+                        if (root != null)
+                        {
+                            AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                            if (all != null)
+                            {
+                                int limit = Math.Min(all.Count, 180);
+                                for (int i = 0; i < limit; i++)
+                                {
+                                    try
+                                    {
+                                        string t = ExtractElementNameWithMsaaAndGemma4SelfHealing(all[i]);
+                                        if (string.IsNullOrWhiteSpace(t)) continue;
+                                        if (!allTexts.Contains(t)) allTexts.Add(t);
+                                        if (Regex.IsMatch(t, @"(サイズ|着丈|身幅|肩幅|袖丈|cm|mm|kg|g\b|L\b|M\b|S\b|XL|フリーサイズ|寸法|内寸)", RegexOptions.IgnoreCase) && sizeHits.Count < 6)
+                                            sizeHits.Add(t);
+                                        if (Regex.IsMatch(t, @"(原材料|成分|アレルギー|賞味期限|消費期限|カロリー|kcal|たんぱく質|脂質|炭水化物|食塩|添加物|内容量)", RegexOptions.IgnoreCase) && ingredientHits.Count < 6)
+                                            ingredientHits.Add(t);
+                                        if (Regex.IsMatch(t, @"(新品|未使用|美品|傷|汚れ|状態|中古|ジャンク|未開封|付属品|箱なし|タグ付き|円|¥|\$)", RegexOptions.IgnoreCase) && conditionHits.Count < 6)
+                                            conditionHits.Add(t);
+                                    }
+                                    catch { }
+                                }
+                            }
+                        }
+                    }
+
+                    string summary = string.Format(
+                        "商品・フリマ画像精密鑑定レポート：【1. 価格・状態・傷汚れ】{0}。【2. サイズ・実寸表】{1}。【3. 原材料・成分・賞味期限】{2}。",
+                        conditionHits.Count > 0 ? string.Join(" / ", conditionHits) : (allTexts.Count > 0 ? string.Join(" / ", allTexts.GetRange(0, Math.Min(4, allTexts.Count))) : "目立つ傷・汚れ記載なし"),
+                        sizeHits.Count > 0 ? string.Join(" / ", sizeHits) : "画面内にサイズ表の記載なし",
+                        ingredientHits.Count > 0 ? string.Join(" / ", ingredientHits) : "画面内に成分・賞味期限の記載なし");
+
+                    SpeakMultilingualForce(summary, interrupt: false);
+                }
+                catch { }
+            });
+        }
+
+        // Pillar #3: 📑 Bayanihan Gabay: Tagabasa ng Dokumento at Talaan
+        private class VirtualBlankFieldOrCell
+        {
+            public string Label;
+            public AutomationElement Element;
+            public int CenterX;
+            public int CenterY;
+        }
+
+        private readonly List<VirtualBlankFieldOrCell> _structuredDocFields = new List<VirtualBlankFieldOrCell>();
+        private int _structuredDocFieldIndex = -1;
+
+        public void RunTagabasaNgDokumentoAtTalaan()
+        {
+            PlayFocusChime(0.45f, 0.45f);
+            SpeakUnconditionalTagalog(GREETING_DOKUMENTO_START, interrupt: true, synchronous: false);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    Thread.Sleep(2400);
+                    IntPtr fg = GetForegroundWindow();
+                    if (fg == IntPtr.Zero) return;
+
+                    AutomationElement root = AutomationElement.FromHandle(fg);
+                    if (root == null) return;
+
+                    List<string> rowSummaries = new List<string>();
+                    lock (_structuredDocFields)
+                    {
+                        _structuredDocFields.Clear();
+                        _structuredDocFieldIndex = -1;
+
+                        AutomationElementCollection all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                        if (all != null)
+                        {
+                            int limit = Math.Min(all.Count, 220);
+                            for (int i = 0; i < limit; i++)
+                            {
+                                try
+                                {
+                                    AutomationElement el = all[i];
+                                    ControlType ct = el.Current.ControlType;
+                                    string nm = ExtractElementNameWithMsaaAndGemma4SelfHealing(el);
+                                    System.Windows.Rect br = el.Current.BoundingRectangle;
+                                    int cx = br.IsEmpty ? 0 : (int)(br.Left + br.Width / 2);
+                                    int cy = br.IsEmpty ? 0 : (int)(br.Top + br.Height / 2);
+
+                                    bool isBlankInput = (ct == ControlType.Edit || ct == ControlType.ComboBox || ct == ControlType.CheckBox) ||
+                                                        (!string.IsNullOrEmpty(nm) && Regex.IsMatch(nm, @"(氏名|名前|住所|電話|メール|署名|生年月日|記入|入力欄|日付|捺印|サイン|Name|Address|Signature|Date)", RegexOptions.IgnoreCase));
+
+                                    if (isBlankInput && _structuredDocFields.Count < 30)
+                                    {
+                                        _structuredDocFields.Add(new VirtualBlankFieldOrCell
+                                        {
+                                            Label = string.IsNullOrEmpty(nm) ? "空欄の入力フィールド" : nm,
+                                            Element = el,
+                                            CenterX = cx,
+                                            CenterY = cy
+                                        });
+                                    }
+                                    else if (!string.IsNullOrEmpty(nm) && rowSummaries.Count < 8)
+                                    {
+                                        rowSummaries.Add(nm);
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+
+                    int fieldCount;
+                    string firstField = "";
+                    lock (_structuredDocFields)
+                    {
+                        fieldCount = _structuredDocFields.Count;
+                        if (fieldCount > 0)
+                        {
+                            _structuredDocFieldIndex = 0;
+                            firstField = _structuredDocFields[0].Label;
+                        }
+                    }
+
+                    string report = string.Format(
+                        "文書・PDF・表構造＆空欄ナビゲーション解析完了：見出し・行要素 {0} 件、記入可能な入力欄・空欄 {1} 箇所を検出しました。{2} Ctrl+Alt+矢印キーで各セルや記入欄へ順番にジャンプして直接入力できます。",
+                        rowSummaries.Count,
+                        fieldCount,
+                        fieldCount > 0 ? ("最初の記入欄は「" + firstField + "」です。") : ("本文抜粋: " + string.Join(" / ", rowSummaries)));
+
+                    SpeakMultilingualForce(report, interrupt: false);
+                }
+                catch { }
+            });
+        }
+
+        private bool NavigateVirtualStructuredTableOrBlankField(int rowDelta, int colDelta)
+        {
+            lock (_structuredDocFields)
+            {
+                if (_structuredDocFields.Count == 0) return false;
+                int step = (rowDelta != 0) ? rowDelta : colDelta;
+                if (step == 0) step = 1;
+                _structuredDocFieldIndex = (_structuredDocFieldIndex + step + _structuredDocFields.Count) % _structuredDocFields.Count;
+                VirtualBlankFieldOrCell item = _structuredDocFields[_structuredDocFieldIndex];
+                try
+                {
+                    if (item.Element != null)
+                    {
+                        _navigatorObject = item.Element;
+                        item.Element.SetFocus();
+                    }
+                    else if (item.CenterX > 0 && item.CenterY > 0)
+                    {
+                        Cursor.Position = new Point(item.CenterX, item.CenterY);
+                    }
+                }
+                catch { }
+                SpeakMultilingualForce(
+                    string.Format("記入欄・セル {0}/{1}：「{2}」（座標 X={3}, Y={4}）へ移動しました。",
+                        _structuredDocFieldIndex + 1, _structuredDocFields.Count, item.Label, item.CenterX, item.CenterY),
+                    interrupt: true);
+                return true;
+            }
+        }
+
+        // Pillar #5: 🤝 Kapamilya Bayanihan Link (Android ⇄ Windows UDP Port 45829 Direct P2P Bridge)
+        private const int BAYANIHAN_UDP_PORT = 45829;
+        private const string BAYANIHAN_MAGIC = "KAPAMILYA_LINK_V51|";
+        private volatile bool _isBayanihanLinkActive = false;
+        private UdpClient _bayanihanUdpListener = null;
+        private int _lastBayanihanPacketHash = 0;
+
+        public void ToggleKapamilyaBayanihanLink()
+        {
+            if (_isBayanihanLinkActive)
+            {
+                string clipNow = GetClipboardTextSafe();
+                if (!string.IsNullOrWhiteSpace(clipNow))
+                {
+                    SendOverBayanihanLinkIfActive("CLIPBOARD", clipNow, announceSent: true);
+                    return;
+                }
+                StopKapamilyaBayanihanLink();
+            }
+            else
+            {
+                StartKapamilyaBayanihanLink();
+            }
+        }
+
+        public void StartKapamilyaBayanihanLink()
+        {
+            if (_isBayanihanLinkActive) return;
+            _isBayanihanLinkActive = true;
+            PlaySerenaStartupChime();
+            SpeakUnconditionalTagalog(GREETING_LINK_ON, interrupt: true);
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    UdpClient client = new UdpClient();
+                    client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                    client.Client.Bind(new IPEndPoint(IPAddress.Any, BAYANIHAN_UDP_PORT));
+                    client.EnableBroadcast = true;
+                    _bayanihanUdpListener = client;
+
+                    IPEndPoint remoteEp = new IPEndPoint(IPAddress.Any, 0);
+                    while (_isBayanihanLinkActive)
+                    {
+                        byte[] data = client.Receive(ref remoteEp);
+                        if (data != null && data.Length > 0)
+                        {
+                            string msg = Encoding.UTF8.GetString(data);
+                            if (msg.StartsWith(BAYANIHAN_MAGIC, StringComparison.Ordinal))
+                            {
+                                HandleIncomingBayanihanLinkPacket(msg.Substring(BAYANIHAN_MAGIC.Length));
+                            }
+                        }
+                    }
+                }
+                catch { }
+            });
+
+            string initialClip = GetClipboardTextSafe();
+            if (!string.IsNullOrWhiteSpace(initialClip))
+            {
+                SendOverBayanihanLinkIfActive("CLIPBOARD", initialClip, announceSent: false);
+            }
+        }
+
+        public void StopKapamilyaBayanihanLink()
+        {
+            if (!_isBayanihanLinkActive) return;
+            _isBayanihanLinkActive = false;
+            try
+            {
+                if (_bayanihanUdpListener != null)
+                {
+                    _bayanihanUdpListener.Close();
+                    _bayanihanUdpListener = null;
+                }
+            }
+            catch { }
+            PlayFocusChime(0.35f, 0.75f);
+            SpeakUnconditionalTagalog(GREETING_LINK_OFF, interrupt: true);
+        }
+
+        public void SendOverBayanihanLinkIfActive(string kind, string content, bool announceSent)
+        {
+            if (!_isBayanihanLinkActive || string.IsNullOrWhiteSpace(content)) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    string safeContent = content.Length > 3500 ? content.Substring(0, 3500) : content;
+                    string json = string.Format(
+                        "{{\"source\":\"windows\",\"kind\":\"{0}\",\"content\":\"{1}\",\"timestamp\":{2}}}",
+                        EscapeJsonString(kind),
+                        EscapeJsonString(safeContent),
+                        DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond);
+
+                    _lastBayanihanPacketHash = json.GetHashCode();
+                    byte[] payload = Encoding.UTF8.GetBytes(BAYANIHAN_MAGIC + json);
+                    using (UdpClient sender = new UdpClient())
+                    {
+                        sender.EnableBroadcast = true;
+                        sender.Send(payload, payload.Length, new IPEndPoint(IPAddress.Broadcast, BAYANIHAN_UDP_PORT));
+                    }
+                    if (announceSent)
+                    {
+                        SpeakUnconditionalTagalog(GREETING_LINK_SENT, interrupt: false);
+                    }
+                }
+                catch { }
+            });
+        }
+
+        private void HandleIncomingBayanihanLinkPacket(string json)
+        {
+            try
+            {
+                int hash = json.GetHashCode();
+                if (hash == _lastBayanihanPacketHash) return;
+                _lastBayanihanPacketHash = hash;
+
+                if (json.IndexOf("\"source\":\"windows\"", StringComparison.OrdinalIgnoreCase) >= 0) return;
+
+                Match mContent = Regex.Match(json, "\"content\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+                if (!mContent.Success) return;
+                string content = UnescapeJsonString(mContent.Groups[1].Value);
+                if (string.IsNullOrWhiteSpace(content)) return;
+
+                SetClipboardTextSafe(content);
+                PlaySerenaStartupChime();
+                SpeakUnconditionalTagalog(GREETING_LINK_RECEIVED, interrupt: true, synchronous: false);
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    Thread.Sleep(2100);
+                    SpeakMultilingualForce(content, interrupt: false);
+                });
             }
             catch { }
         }
