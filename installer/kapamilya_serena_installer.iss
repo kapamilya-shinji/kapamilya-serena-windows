@@ -1,5 +1,5 @@
 ; ============================================================================
-; Kapamilya Serena for Windows v5.2.0 — Official Inno Setup 7.x+ Installer
+; Kapamilya Serena for Windows v5.3.0 — Official Inno Setup 7.x+ Installer
 ; Built with Inno Setup 7.1.0+ (jrsoftware/issrc Latest Commit 2527da7, 2026-10-26)
 ; 4-Language Selector Included: Japanese (ja), English (en), Tagalog (tl), Spanish (es)
 ; Special Tribute: Honoring Tomato-san (福島県のトマトさん) for contributing to Inno Setup
@@ -9,7 +9,7 @@
 
 #define MyAppName "Kapamilya Serena for Windows"
 #define MyAppShortName "Kapamilya Serena"
-#define MyAppVersion "5.2.0"
+#define MyAppVersion "5.3.0"
 #define MyAppPublisher "SHINJI SAKIYAMA (Bayanihan • Magna Carta • Kapamilya)"
 #define MyAppURL "https://kapamilya.gitlab.io"
 #define MyAppExeName "KapamilyaSerena.exe"
@@ -39,13 +39,13 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ShowLanguageDialog=yes
 UsePreviousLanguage=no
-VersionInfoVersion=5.0.0.0
+VersionInfoVersion=5.3.0.0
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppName} Official Inno Setup 7.x+ 4-Language Installer (JA/EN/TL/ES with Kapamilya BGM — Tribute to Tomato-san of Fukushima)
+VersionInfoDescription={#MyAppName} Official Inno Setup 7.x+ 4-Language Accessible Installer (JA/EN/TL/ES with Single-Play Kapamilya BGM — Tribute to Tomato-san of Fukushima)
 VersionInfoCopyright=Copyright (c) 2026 SHINJI SAKIYAMA. All Rights Reserved.
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
-CloseApplications=force
+CloseApplications=no
 
 [Languages]
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
@@ -79,6 +79,62 @@ en.OpenReadmePostInstall=Open README (User Guide & Shortcut Reference)
 tl.OpenReadmePostInstall=Buksan ang README (Gabay sa Gumagamit at Listahan ng Shortcut)
 es.OpenReadmePostInstall=Abrir README (Guía del Usuario y Atajos)
 
+ja.MuteBgmBtn=BGMを止める (&M)
+en.MuteBgmBtn=Stop BGM (&M)
+tl.MuteBgmBtn=Ihinto ang BGM (&M)
+es.MuteBgmBtn=Detener BGM (&M)
+
+ja.BgmStoppedCaption=BGM 消音済み
+en.BgmStoppedCaption=BGM Muted
+tl.BgmStoppedCaption=Naka-mute na ang BGM
+es.BgmStoppedCaption=BGM Silenciado
+
+ja.PageWelcome=[画面 1/6: セットアップへようこそ — 次へボタンを押してください]
+en.PageWelcome=[Step 1/6: Welcome to Setup — Press Next to continue]
+tl.PageWelcome=[Hakbang 1/6: Maligayang Pagdating — Pindutin ang Susunod]
+es.PageWelcome=[Paso 1/6: Bienvenido — Presione Siguiente]
+
+ja.PageLicense=[画面 2/6: 使用許諾契約の確認 — 同意するラジオボタンを選んで次へ]
+en.PageLicense=[Step 2/6: License Agreement — Select I Accept and press Next]
+tl.PageLicense=[Hakbang 2/6: Kasunduan sa Lisensya — Piliin ang Tinatanggap ko at Susunod]
+es.PageLicense=[Paso 2/6: Acuerdo de Licencia — Seleccione Acepto y Siguiente]
+
+ja.PageSelectDir=[画面 3/6: インストール先フォルダの選択 — そのまま次へで標準フォルダへ]
+en.PageSelectDir=[Step 3/6: Select Destination Folder — Press Next for default folder]
+tl.PageSelectDir=[Hakbang 3/6: Piliin ang Folder — Pindutin ang Susunod]
+es.PageSelectDir=[Paso 3/6: Carpeta de Destino — Presione Siguiente]
+
+ja.PageSelectGroup=[画面 4/6: スタートメニューフォルダの選択 — そのまま次へ]
+en.PageSelectGroup=[Step 4/6: Select Start Menu Folder — Press Next]
+tl.PageSelectGroup=[Hakbang 4/6: Start Menu Folder — Pindutin ang Susunod]
+es.PageSelectGroup=[Paso 4/6: Carpeta del Menú Inicio — Presione Siguiente]
+
+ja.PageSelectTasks=[画面 5/6: 追加タスク（デスクトップアイコン・自動起動）の選択 — スペースで切替、次へ]
+en.PageSelectTasks=[Step 5/6: Select Additional Tasks (Desktop Icon & Auto-Start) — Space to toggle, Next]
+tl.PageSelectTasks=[Hakbang 5/6: Karagdagang Gawain (Icon at Auto-Start) — Space upang pumili, Susunod]
+es.PageSelectTasks=[Paso 5/6: Tareas Adicionales (Icono e Inicio Automático) — Espacio para marcar, Siguiente]
+
+ja.PageReady=[画面 6/6: インストール準備完了 — インストールボタンを押すと開始します]
+en.PageReady=[Step 6/6: Ready to Install — Press Install button to begin]
+tl.PageReady=[Hakbang 6/6: Handa nang I-install — Pindutin ang I-install]
+es.PageReady=[Paso 6/6: Listo para Instalar — Presione Instalar]
+
+ja.PageInstalling=[インストール実行中 — しばらくお待ちください]
+en.PageInstalling=[Installing — Please wait]
+tl.PageInstalling=[Nag-i-install — Pakihintay]
+es.PageInstalling=[Instalando — Por favor espere]
+
+ja.PageFinished=[インストール完了 — 完了ボタンを押すと終了します]
+en.PageFinished=[Setup Completed — Press Finish button to exit]
+tl.PageFinished=[Tapos na ang Pag-install — Pindutin ang Tapusin]
+es.PageFinished=[Instalación Completada — Presione Finalizar]
+
+[Dirs]
+Name: "{app}"
+Name: "{app}\documentation"
+Name: "{app}\waves"
+Name: "{app}\dic"
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "startup"; Description: "{cm:StartupTaskDesc}"; GroupDescription: "{cm:StartupGroupDesc}"
@@ -110,10 +166,10 @@ Source: "..\dic\kanji_dic.txt"; DestDir: "{app}\dic"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
-Name: "{group}\{#MyAppShortName} (UI Access / Secure Desktop)"; Filename: "{app}\{#MyAppUiAccessExeName}"; WorkingDir: "{app}"
-Name: "{group}\{cm:ReadmeShortcut}"; Filename: "{app}\documentation\README.txt"
-Name: "{group}\{cm:HtmlGuideShortcut}"; Filename: "{app}\documentation\userGuide.html"
-Name: "{group}\{cm:UninstallProgram,{#MyAppShortName}}"; Filename: "{uninstallexe}"
+Name: "{group}\{#MyAppShortName} (UI Access - Secure Desktop)"; Filename: "{app}\{#MyAppUiAccessExeName}"; WorkingDir: "{app}"
+Name: "{group}\{cm:ReadmeShortcut}"; Filename: "{app}\documentation\README.txt"; WorkingDir: "{app}\documentation"
+Name: "{group}\{cm:HtmlGuideShortcut}"; Filename: "{app}\documentation\userGuide.html"; WorkingDir: "{app}\documentation"
+Name: "{group}\{cm:UninstallProgram,{#MyAppShortName}}"; Filename: "{uninstallexe}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
@@ -136,18 +192,74 @@ Root: HKA; Subkey: "Software\KapamilyaSerena"; ValueType: string; ValueName: "La
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "KapamilyaSerena"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]
-Filename: "{app}\documentation\README.txt"; Description: "{cm:OpenReadmePostInstall}"; Flags: postinstall shellexec skipifsilent unchecked
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\documentation\README.txt"; WorkingDir: "{app}\documentation"; Description: "{cm:OpenReadmePostInstall}"; Flags: postinstall shellexec skipifsilent unchecked
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+var
+  MuteBgmButton: TNewButton;
+
 function PlaySoundW(pszSound: string; hmod: THandle; fdwSound: DWORD): BOOL;
   external 'PlaySoundW@winmm.dll stdcall';
+
+procedure OnMuteBgmClick(Sender: TObject);
+begin
+  PlaySoundW('', 0, 0);
+  if MuteBgmButton <> nil then
+  begin
+    MuteBgmButton.Caption := CustomMessage('BgmStoppedCaption');
+    MuteBgmButton.Enabled := False;
+  end;
+end;
 
 procedure InitializeWizard();
 begin
   ExtractTemporaryFile('kapamilya_installer_music.wav');
-  // SND_FILENAME ($00020000) or SND_ASYNC ($0001) or SND_LOOP ($0008) = $00020009
-  PlaySoundW(ExpandConstant('{tmp}\kapamilya_installer_music.wav'), 0, $00020009);
+  // SND_FILENAME ($00020000) or SND_ASYNC ($0001) = $00020001 (Play ONCE, NO loop!)
+  PlaySoundW(ExpandConstant('{tmp}\kapamilya_installer_music.wav'), 0, $00020001);
+
+  // Create accessible Stop/Mute BGM button on bottom bar (Alt+M)
+  MuteBgmButton := TNewButton.Create(WizardForm);
+  MuteBgmButton.Parent := WizardForm;
+  MuteBgmButton.Left := WizardForm.ClientWidth - WizardForm.CancelButton.Left;
+  MuteBgmButton.Top := WizardForm.CancelButton.Top;
+  MuteBgmButton.Width := WizardForm.CancelButton.Width + 24;
+  MuteBgmButton.Height := WizardForm.CancelButton.Height;
+  MuteBgmButton.Caption := CustomMessage('MuteBgmBtn');
+  MuteBgmButton.OnClick := @OnMuteBgmClick;
+
+  // Accessible hints for screen readers on wizard controls
+  WizardForm.LicenseMemo.Hint := CustomMessage('PageLicense');
+  WizardForm.LicenseMemo.ShowHint := True;
+  WizardForm.DirEdit.Hint := CustomMessage('PageSelectDir');
+  WizardForm.DirEdit.ShowHint := True;
+  WizardForm.GroupEdit.Hint := CustomMessage('PageSelectGroup');
+  WizardForm.GroupEdit.ShowHint := True;
+  WizardForm.TasksList.Hint := CustomMessage('PageSelectTasks');
+  WizardForm.TasksList.ShowHint := True;
+  WizardForm.ReadyMemo.Hint := CustomMessage('PageReady');
+  WizardForm.ReadyMemo.ShowHint := True;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  StepTitle: string;
+begin
+  case CurPageID of
+    wpWelcome: StepTitle := CustomMessage('PageWelcome');
+    wpLicense: StepTitle := CustomMessage('PageLicense');
+    wpSelectDir: StepTitle := CustomMessage('PageSelectDir');
+    wpSelectProgramGroup: StepTitle := CustomMessage('PageSelectGroup');
+    wpSelectTasks: StepTitle := CustomMessage('PageSelectTasks');
+    wpReady: StepTitle := CustomMessage('PageReady');
+    wpInstalling: StepTitle := CustomMessage('PageInstalling');
+    wpFinished: StepTitle := CustomMessage('PageFinished');
+  else
+    StepTitle := '';
+  end;
+
+  if StepTitle <> '' then
+    WizardForm.Caption := '{#MyAppName} v{#MyAppVersion} — ' + StepTitle;
 end;
 
 procedure DeinitializeSetup();
