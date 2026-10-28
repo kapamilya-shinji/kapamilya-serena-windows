@@ -1,5 +1,5 @@
 // ============================================================================
-// Kapamilya Serena (v5.3.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
+// Kapamilya Serena (v5.4.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 // Sacred Covenant: Under the Banner of Bantay ng Dangal
@@ -55,9 +55,11 @@ namespace KapamilyaSerenaWindows
 
             bool killNvda = false;
             bool doInstall = false;
+            bool isRestarting = false;
             foreach (string arg in args)
             {
                 if (arg.Equals("--install", StringComparison.OrdinalIgnoreCase)) doInstall = true;
+                if (arg.Equals("--restarting", StringComparison.OrdinalIgnoreCase)) isRestarting = true;
                 if (arg.Equals("--replace-nvda", StringComparison.OrdinalIgnoreCase))
                 {
                     doInstall = true;
@@ -77,10 +79,23 @@ namespace KapamilyaSerenaWindows
 
             using (Mutex mutex = new Mutex(false, "Global\\KapamilyaSerenaWindows_SingletonMutex_v2"))
             {
-                if (!mutex.WaitOne(0, false))
+                int waitMs = isRestarting ? 5000 : 0;
+                if (!mutex.WaitOne(waitMs, false))
                 {
+                    // Already running! Signal the existing instance (e.g. triggered via Ctrl+Alt+K desktop/start-menu shortcut)
+                    try
+                    {
+                        using (EventWaitHandle evt = new EventWaitHandle(false, EventResetMode.AutoReset, "Global\\KapamilyaSerenaWindows_CtrlAltKEvent_v2"))
+                        {
+                            evt.Set();
+                        }
+                    }
+                    catch { }
                     return;
                 }
+
+                // Ensure Desktop & Start Menu shortcuts have Ctrl+Alt+K registered so pressing Ctrl+Alt+K when not running launches Kapamilya Serena
+                ThreadPool.QueueUserWorkItem(_ => EnsureGlobalCtrlAltKShortcutRegistered());
 
                 AppDomain.CurrentDomain.UnhandledException += (sender, e) =>
                 {
@@ -195,43 +210,78 @@ namespace KapamilyaSerenaWindows
                     }
                 }
 
-                // Create Desktop Shortcut (Official Name: Kapamilya Serena)
-                string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                // Create Desktop & Start Menu Shortcuts with Global Hotkey Ctrl+Alt+K
+                RegisterCtrlAltKOnSystemShortcuts(targetExe, installDir);
+            }
+            catch { }
+        }
+
+        private static void EnsureGlobalCtrlAltKShortcutRegistered()
+        {
+            try
+            {
+                string currentExe = Application.ExecutablePath;
+                string workDir = Path.GetDirectoryName(currentExe) ?? AppDomain.CurrentDomain.BaseDirectory;
+                RegisterCtrlAltKOnSystemShortcuts(currentExe, workDir);
+            }
+            catch { }
+        }
+
+        private static void RegisterCtrlAltKOnSystemShortcuts(string targetExe, string workingDir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(targetExe) || !File.Exists(targetExe)) return;
                 Type shellType = Type.GetTypeFromProgID("WScript.Shell");
-                if (shellType != null && !string.IsNullOrEmpty(desktopDir) && Directory.Exists(desktopDir))
+                if (shellType == null) return;
+
+                string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                string startMenuDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Kapamilya Serena");
+                try { Directory.CreateDirectory(startMenuDir); } catch { }
+
+                List<string> linkPaths = new List<string>();
+                if (!string.IsNullOrEmpty(desktopDir) && Directory.Exists(desktopDir))
                 {
-                    object shell = null;
-                    try
+                    linkPaths.Add(Path.Combine(desktopDir, "Kapamilya Serena.lnk"));
+                    linkPaths.Add(Path.Combine(desktopDir, "Kapamilya Serena for Windows.lnk"));
+                }
+                if (!string.IsNullOrEmpty(startMenuDir) && Directory.Exists(startMenuDir))
+                {
+                    linkPaths.Add(Path.Combine(startMenuDir, "Kapamilya Serena.lnk"));
+                }
+
+                object shell = null;
+                try
+                {
+                    shell = Activator.CreateInstance(shellType);
+                    foreach (string linkPath in linkPaths)
                     {
-                        shell = Activator.CreateInstance(shellType);
-                        foreach (string linkName in new string[] { "Kapamilya Serena.lnk", "Kapamilya Serena for Windows.lnk" })
+                        object shortcut = null;
+                        try
                         {
-                            object shortcut = null;
-                            try
+                            shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { linkPath });
+                            Type scType = shortcut.GetType();
+                            scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
+                            scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDir });
+                            scType.InvokeMember("Hotkey", BindingFlags.SetProperty, null, shortcut, new object[] { "Ctrl+Alt+K" });
+                            scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.4.0 (Ctrl+Alt+K) — Powered by Gemma 4 (Developed by Google DeepMind)" });
+                            scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+                        }
+                        catch { }
+                        finally
+                        {
+                            if (shortcut != null && Marshal.IsComObject(shortcut))
                             {
-                                string desktopLink = Path.Combine(desktopDir, linkName);
-                                shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { desktopLink });
-                                Type scType = shortcut.GetType();
-                                scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
-                                scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { installDir });
-                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.3.0 — Powered by Gemma 4 (Developed by Google DeepMind)" });
-                                scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
-                            }
-                            finally
-                            {
-                                if (shortcut != null && Marshal.IsComObject(shortcut))
-                                {
-                                    try { Marshal.FinalReleaseComObject(shortcut); } catch { }
-                                }
+                                try { Marshal.FinalReleaseComObject(shortcut); } catch { }
                             }
                         }
                     }
-                    finally
+                }
+                finally
+                {
+                    if (shell != null && Marshal.IsComObject(shell))
                     {
-                        if (shell != null && Marshal.IsComObject(shell))
-                        {
-                            try { Marshal.FinalReleaseComObject(shell); } catch { }
-                        }
+                        try { Marshal.FinalReleaseComObject(shell); } catch { }
                     }
                 }
             }
@@ -518,8 +568,9 @@ namespace KapamilyaSerenaWindows
         private const int HK_LIVE_TAGAPAGSALAYSAY = 1035; // Ctrl+Shift+L (Mata ng Kapamilya: Live Tagapagsalaysay)
         private const int HK_BAYANIHAN_LINK = 1036;       // Ctrl+Shift+Y (Kapamilya Bayanihan Link)
         private const int HK_FOCUS_VERBOSITY = 1037;      // Ctrl+Shift+F (Tabフォーカス読み上げ: アイテム・種類・状態のみ ⇄ すべて読む 切替)
+        private const int HK_CTRL_ALT_K = 1038;           // Ctrl+Alt+K (グローバル起動＆稼働中アクション: メイン画面表示 or 再起動)
 
-        public const string CURRENT_VERSION = "5.3.0";
+        public const string CURRENT_VERSION = "5.4.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
         public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
         public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.1 (MataNgKapamilyaLiveTagapagsalaysay | TagasuriNgPaninda | TagabasaNgDokumentoAtTalaan | KapamilyaBayanihanLink)";
@@ -679,6 +730,10 @@ namespace KapamilyaSerenaWindows
         private ComboBox _cmbUnicode;
         private ComboBox _cmbDialect;
         private CheckBox _chkFocusVerbosity;
+        private CheckBox _chkCtrlAltKAction;
+        private bool _ctrlAltKRestarts = false; // false = メイン画面を前面に表示 (Default), true = 再起動（かけ直し）
+        private DateTime _lastCtrlAltKHandledTime = DateTime.MinValue;
+        private EventWaitHandle _ctrlAltKSignalEvent;
         private CheckBox _chkMouseExplore;
         private CheckBox _chkKeyEcho;
         private CheckBox _chkDeafblindMode;
@@ -701,6 +756,7 @@ namespace KapamilyaSerenaWindows
             InitializeKeyboardHook();
             InitializeSessionLockWatcher();
             RegisterGlobalHotkeys();
+            StartCtrlAltKSignalListener();
 
             this.Load += (s, e) =>
             {
@@ -718,6 +774,34 @@ namespace KapamilyaSerenaWindows
             {
                 PerformGracefulShutdownFarewell(isCrash: false);
             };
+        }
+
+        private void StartCtrlAltKSignalListener()
+        {
+            try
+            {
+                _ctrlAltKSignalEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Global\\KapamilyaSerenaWindows_CtrlAltKEvent_v2");
+                Thread listener = new Thread(() =>
+                {
+                    while (!this.IsDisposed)
+                    {
+                        try
+                        {
+                            if (_ctrlAltKSignalEvent != null && _ctrlAltKSignalEvent.WaitOne(1000))
+                            {
+                                if (!this.IsDisposed && this.IsHandleCreated)
+                                {
+                                    this.BeginInvoke(new Action(HandleCtrlAltKAction));
+                                }
+                            }
+                        }
+                        catch { break; }
+                    }
+                });
+                listener.IsBackground = true;
+                listener.Start();
+            }
+            catch { }
         }
 
         // ====================================================================
@@ -831,8 +915,8 @@ namespace KapamilyaSerenaWindows
 
         private void InitializeComponent()
         {
-            this.Text = "Kapamilya Serena v5.3.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
-            this.Size = new Size(840, 825);
+            this.Text = "Kapamilya Serena v5.4.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
+            this.Size = new Size(840, 855);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 18, 28);
             this.ForeColor = Color.White;
@@ -840,7 +924,7 @@ namespace KapamilyaSerenaWindows
 
             Label lblHeader = new Label
             {
-                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.3.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Surpassing NVDA & JAWS)",
+                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.4.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Ctrl+Alt+K Global Launch)",
                 Dock = DockStyle.Top,
                 Height = 68,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -1177,6 +1261,21 @@ namespace KapamilyaSerenaWindows
                 SpeakMultilingual("変換キーの Kapamilya 修飾キー設定: " + (_modUseHenkan ? "オン" : "オフ"), interrupt: true);
             };
 
+            _chkCtrlAltKAction = new CheckBox
+            {
+                Text = "⚡ Ctrl+Alt+K を再起動キーとして使う（チェックなし＝メイン画面を表示 ⇄ チェックあり＝再起動・かけ直し）",
+                AccessibleName = "Ctrl+Alt+K ショートカット起動中動作設定（チェックなし＝メイン画面表示、チェックあり＝再起動）",
+                Location = new Point(20, 662),
+                Width = 740,
+                Height = 26,
+                Checked = _ctrlAltKRestarts,
+                ForeColor = Color.FromArgb(140, 240, 255)
+            };
+            _chkCtrlAltKAction.CheckedChanged += (s, e) =>
+            {
+                SetCtrlAltKActionMode(_chkCtrlAltKAction.Checked, announce: true);
+            };
+
             Action<int, bool> applyUiLang = (idx, speakNow) =>
             {
                 if (idx == 1)
@@ -1188,6 +1287,7 @@ namespace KapamilyaSerenaWindows
                     _chkMouseExplore.Text = "Enable Spatial Position & Mouse/Touch Cropped Image AI Explanation";
                     _chkDeafblindMode.Text = "🦻 Deafblind Clear Slow Mode (Ctrl+Shift+D) — 0.78x Clear Rate";
                     _chkFocusVerbosity.Text = "🎯 Tab Focus: Read Everything (Unchecked = Item, Type & State Only — Ctrl+Shift+F)";
+                    _chkCtrlAltKAction.Text = "⚡ Ctrl+Alt+K Action While Running: Restart Kapamilya Serena (Unchecked = Show Main Window)";
                     btnKanji.Text = "📖 Detailed Kanji Reading (Ctrl+Shift+K)";
                     btnSummary.Text = "💡 AI Smart Screen Summary (Ctrl+Shift+Space)";
                     btnImageDesc.Text = "🖼️ Cursor/Touch Image AI Description (Ctrl+Shift+I)";
@@ -1211,6 +1311,7 @@ namespace KapamilyaSerenaWindows
                     _chkMouseExplore.Text = "I-enable ang Posisyon sa Screen at AI Paliwanag ng Larawan";
                     _chkDeafblindMode.Text = "🦻 Deafblind Malinaw at Mabagal na Mode (Ctrl+Shift+D)";
                     _chkFocusVerbosity.Text = "🎯 Tab Focus: Basahin Lahat (Unchecked = Pangalan, Uri at Estado lang — Ctrl+Shift+F)";
+                    _chkCtrlAltKAction.Text = "⚡ Ctrl+Alt+K Habang Tumatakbo: I-restart ang Kapamilya Serena (Unchecked = Ipakita ang Main Window)";
                     btnKanji.Text = "📖 Detalyadong Pagbasa ng Kanji (Ctrl+Shift+K)";
                     btnSummary.Text = "💡 AI Buod ng Screen (Ctrl+Shift+Space)";
                     btnImageDesc.Text = "🖼️ AI Paliwanag ng Larawan (Ctrl+Shift+I)";
@@ -1234,6 +1335,7 @@ namespace KapamilyaSerenaWindows
                     _chkMouseExplore.Text = "Activar Posición Espacial y Explicación IA de Imagen bajo Cursor";
                     _chkDeafblindMode.Text = "🦻 Modo Claro y Pausado para Sordociegos (Ctrl+Shift+D)";
                     _chkFocusVerbosity.Text = "🎯 Foco Tab: Leer Todo (Desmarcado = Solo Elemento, Tipo y Estado — Ctrl+Shift+F)";
+                    _chkCtrlAltKAction.Text = "⚡ Acción de Ctrl+Alt+K en ejecución: Reiniciar Kapamilya Serena (Desmarcado = Mostrar Ventana Principal)";
                     btnKanji.Text = "📖 Lectura Detallada de Kanji (Ctrl+Shift+K)";
                     btnSummary.Text = "💡 Resumen IA de Pantalla (Ctrl+Shift+Space)";
                     btnImageDesc.Text = "🖼️ Descripción IA de Imagen (Ctrl+Shift+I)";
@@ -1257,6 +1359,7 @@ namespace KapamilyaSerenaWindows
                     _chkMouseExplore.Text = "画面上の位置推測 ＆ マウス/タッチ指位置の要素・切り抜き画像AI自動解説を有効化";
                     _chkDeafblindMode.Text = "🦻 盲ろう（デフブラインド）ゆっくり明瞭モード (Ctrl+Shift+D) — 盲ろう者の方が聞き取りやすい速度 (0.78倍)";
                     _chkFocusVerbosity.Text = "🎯 Tabフォーカスですべて読む（オフ時は「アイテム名・種類・状態」のみ簡潔読み — Ctrl+Shift+F / Kapamilya+F）";
+                    _chkCtrlAltKAction.Text = "⚡ Ctrl+Alt+K を再起動キーとして使う（チェックなし＝メイン画面を表示 ⇄ チェックあり＝再起動・かけ直し）";
                     btnKanji.Text = "📖 フォーカス文字の漢字詳細読み (Ctrl+Shift+K)";
                     btnSummary.Text = "💡 AIスマート画面要約 (Ctrl+Shift+Space)";
                     btnImageDesc.Text = "🖼️ 指/カーソル下の画像AI解説 (Ctrl+Shift+I)";
@@ -1305,6 +1408,7 @@ namespace KapamilyaSerenaWindows
             mainPanel.Controls.Add(_chkModInsert);
             mainPanel.Controls.Add(_chkModCapsLock);
             mainPanel.Controls.Add(_chkModHenkan);
+            mainPanel.Controls.Add(_chkCtrlAltKAction);
 
             this.Controls.Add(mainPanel);
             this.Controls.Add(lblHeader);
@@ -1316,6 +1420,7 @@ namespace KapamilyaSerenaWindows
             trayMenu.Items.Add(MENU_BAYANIHAN_LINK + " (Ctrl+Shift+Y)", null, (s, e) => ToggleKapamilyaBayanihanLink());
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("🎯 Tabフォーカス読み切替: アイテム・種類・状態のみ ⇄ すべて読む (Ctrl+Shift+F)", null, (s, e) => ToggleFocusVerbosityMode());
+            trayMenu.Items.Add("⚡ Ctrl+Alt+K 起動中動作切替: メイン画面表示 ⇄ 再起動", null, (s, e) => ToggleCtrlAltKActionMode());
             trayMenu.Items.Add("🌺 Kapamilya メニューを開く (Kapamilya+K : 無変換+K / Insert+K)", null, (s, e) => ShowKapamilyaMenuDialog());
             trayMenu.Items.Add("⌨️ 修飾キー設定 (無変換 / Insert / CapsLock / 変換)", null, (s, e) => ShowModifierKeySettingsDialog());
             trayMenu.Items.Add("🧠 Kapamilya Kausap — Gemma 4 画面質問 (Kapamilya+G)", null, (s, e) => ShowGemma4KausapDialog());
@@ -1330,7 +1435,7 @@ namespace KapamilyaSerenaWindows
 
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena v5.3.0 — Kapamilya メニュー (無変換+K / Insert+K)",
+                Text = "Kapamilya Serena v5.4.0 — Ctrl+Alt+K 起動 / Kapamilya メニュー (無変換+K)",
                 Icon = SystemIcons.Shield,
                 ContextMenuStrip = trayMenu,
                 Visible = true
@@ -1461,6 +1566,13 @@ namespace KapamilyaSerenaWindows
                             return (IntPtr)1;
                         }
                         AnnounceInputHelpForKey(key, kapamilyaMod, ctrl, shift, alt);
+                        return (IntPtr)1;
+                    }
+
+                    // 0.2. Global Launch / Restart / Main Window Shortcut: Ctrl + Alt + K
+                    if (ctrl && alt && !shift && !win && key == Keys.K)
+                    {
+                        this.BeginInvoke(new Action(HandleCtrlAltKAction));
                         return (IntPtr)1;
                     }
 
@@ -4576,6 +4688,83 @@ namespace KapamilyaSerenaWindows
             }
         }
 
+        public void ToggleCtrlAltKActionMode()
+        {
+            SetCtrlAltKActionMode(!_ctrlAltKRestarts, announce: true);
+        }
+
+        public void SetCtrlAltKActionMode(bool restartMode, bool announce)
+        {
+            _ctrlAltKRestarts = restartMode;
+            SaveModifierKeySettings();
+            try
+            {
+                if (_chkCtrlAltKAction != null && _chkCtrlAltKAction.Checked != restartMode)
+                {
+                    if (this.InvokeRequired)
+                    {
+                        this.BeginInvoke(new Action(() => { _chkCtrlAltKAction.Checked = restartMode; }));
+                    }
+                    else
+                    {
+                        _chkCtrlAltKAction.Checked = restartMode;
+                    }
+                }
+            }
+            catch { }
+
+            if (announce)
+            {
+                PlayFocusChime(0.5f, restartMode ? 0.68f : 0.38f);
+                SpeakMultilingualForce(restartMode
+                    ? "Ctrl+Alt+K 起動中動作を「再起動（かけ直し）」モードに切り替えました。起動中に Ctrl+Alt+K を押すと Kapamilya Serena を再起動します。"
+                    : "Ctrl+Alt+K 起動中動作を「メイン画面表示」モードに切り替えました。起動中に Ctrl+Alt+K を押すとメイン画面を前面に表示します。",
+                    interrupt: true);
+            }
+        }
+
+        public void HandleCtrlAltKAction()
+        {
+            try
+            {
+                if ((DateTime.UtcNow - _lastCtrlAltKHandledTime).TotalMilliseconds < 1200)
+                {
+                    return;
+                }
+                _lastCtrlAltKHandledTime = DateTime.UtcNow;
+
+                if (_ctrlAltKRestarts)
+                {
+                    PlaySerenaStartupChime();
+                    SpeakMultilingualForce("Ctrl+Alt+K：Kapamilya Serena を再起動します。", interrupt: true);
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        Thread.Sleep(700);
+                        try
+                        {
+                            Process.Start(Application.ExecutablePath, "--restarting");
+                        }
+                        catch { }
+                        try
+                        {
+                            _hasSpokenShutdown = true;
+                            this.BeginInvoke(new Action(() => Application.Exit()));
+                        }
+                        catch { }
+                    });
+                }
+                else
+                {
+                    this.Show();
+                    this.WindowState = FormWindowState.Normal;
+                    this.Activate();
+                    PlayFocusChime(0.5f, 0.55f);
+                    SpeakMultilingualForce("Ctrl+Alt+K：Kapamilya Serena メイン画面を表示しました。", interrupt: true);
+                }
+            }
+            catch { }
+        }
+
         private void ExtractElementLabelTypeAndState(
             AutomationElement elem,
             out string itemLabel,
@@ -6283,7 +6472,7 @@ namespace KapamilyaSerenaWindows
 
             Form dlg = new Form
             {
-                Text = "Kapamilya Serena v5.3.0 — 次世代 AI スイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
+                Text = "Kapamilya Serena v5.4.0 — 次世代 AI スイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
                 Size = new Size(740, 520),
                 StartPosition = FormStartPosition.CenterScreen,
                 BackColor = Color.FromArgb(16, 20, 32),
@@ -7194,6 +7383,7 @@ namespace KapamilyaSerenaWindows
             RegisterHotKey(h, HK_LIVE_TAGAPAGSALAYSAY, MOD_CONTROL | MOD_SHIFT, (uint)Keys.L);
             RegisterHotKey(h, HK_BAYANIHAN_LINK, MOD_CONTROL | MOD_SHIFT, (uint)Keys.Y);
             RegisterHotKey(h, HK_FOCUS_VERBOSITY, MOD_CONTROL | MOD_SHIFT, (uint)Keys.F);
+            RegisterHotKey(h, HK_CTRL_ALT_K, MOD_CONTROL | MOD_ALT, (uint)Keys.K);
         }
 
         private void UnregisterAllHotkeys()
@@ -7236,6 +7426,7 @@ namespace KapamilyaSerenaWindows
             UnregisterHotKey(h, HK_LIVE_TAGAPAGSALAYSAY);
             UnregisterHotKey(h, HK_BAYANIHAN_LINK);
             UnregisterHotKey(h, HK_FOCUS_VERBOSITY);
+            UnregisterHotKey(h, HK_CTRL_ALT_K);
         }
 
         protected override void WndProc(ref Message m)
@@ -7367,6 +7558,9 @@ namespace KapamilyaSerenaWindows
                     case HK_FOCUS_VERBOSITY:
                         ToggleFocusVerbosityMode();
                         break;
+                    case HK_CTRL_ALT_K:
+                        HandleCtrlAltKAction();
+                        break;
                 }
             }
             base.WndProc(ref m);
@@ -7404,6 +7598,8 @@ namespace KapamilyaSerenaWindows
                         _modUseHenkan = line.EndsWith("1") || line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
                     else if (line.StartsWith("FocusReadAll=", StringComparison.OrdinalIgnoreCase))
                         _focusReadAllMode = line.EndsWith("1") || line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+                    else if (line.StartsWith("CtrlAltKRestart=", StringComparison.OrdinalIgnoreCase))
+                        _ctrlAltKRestarts = line.EndsWith("1") || line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
                 }
             }
             catch { }
@@ -7415,12 +7611,13 @@ namespace KapamilyaSerenaWindows
             {
                 string path = GetModifierSettingsFilePath();
                 string content = string.Format(
-                    "Muhenkan={0}\r\nInsert={1}\r\nCapsLock={2}\r\nHenkan={3}\r\nFocusReadAll={4}\r\n",
+                    "Muhenkan={0}\r\nInsert={1}\r\nCapsLock={2}\r\nHenkan={3}\r\nFocusReadAll={4}\r\nCtrlAltKRestart={5}\r\n",
                     _modUseMuhenkan ? "1" : "0",
                     _modUseInsert ? "1" : "0",
                     _modUseCapsLock ? "1" : "0",
                     _modUseHenkan ? "1" : "0",
-                    _focusReadAllMode ? "1" : "0");
+                    _focusReadAllMode ? "1" : "0",
+                    _ctrlAltKRestarts ? "1" : "0");
                 File.WriteAllText(path, content, Encoding.UTF8);
             }
             catch { }
@@ -8263,10 +8460,11 @@ namespace KapamilyaSerenaWindows
                         SpeakMultilingualForce("Kapamilya Serena を再起動します。", interrupt: true);
                         try
                         {
-                            Process.Start(Application.ExecutablePath);
+                            Process.Start(Application.ExecutablePath, "--restarting");
                         }
                         catch { }
-                        this.Close();
+                        _hasSpokenShutdown = true;
+                        Application.Exit();
                     }
                     else
                     {
@@ -8327,7 +8525,7 @@ namespace KapamilyaSerenaWindows
 
                 Label lblAbout = new Label
                 {
-                    Text = "🌺 Kapamilya Serena for Windows v5.3.0 (Bayanihan • Magna Carta • Kapamilya)\n開発者・著作権者: 崎山真治 (Shinji Sakiyama) — 全盲のアカペラ・インディーズシンガーソングライター\n上下矢印キーでリンクを選び Enter でブラウザを開きます（Escape で閉じる）：",
+                    Text = "🌺 Kapamilya Serena for Windows v5.4.0 (Bayanihan • Magna Carta • Kapamilya)\n開発者・著作権者: 崎山真治 (Shinji Sakiyama) — 全盲のアカペラ・インディーズシンガーソングライター\n上下矢印キーでリンクを選び Enter でブラウザを開きます（Escape で閉じる）：",
                     Dock = DockStyle.Top,
                     Height = 82,
                     TextAlign = ContentAlignment.MiddleCenter,

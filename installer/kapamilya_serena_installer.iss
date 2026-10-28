@@ -1,5 +1,5 @@
 ; ============================================================================
-; Kapamilya Serena for Windows v5.3.0 — Official Inno Setup 7.x+ Installer
+; Kapamilya Serena for Windows v5.4.0 — Official Inno Setup 7.x+ Installer
 ; Built with Inno Setup 7.1.0+ (jrsoftware/issrc Latest Commit 2527da7, 2026-10-26)
 ; 4-Language Selector Included: Japanese (ja), English (en), Tagalog (tl), Spanish (es)
 ; Special Tribute: Honoring Tomato-san (福島県のトマトさん) for contributing to Inno Setup
@@ -9,7 +9,7 @@
 
 #define MyAppName "Kapamilya Serena for Windows"
 #define MyAppShortName "Kapamilya Serena"
-#define MyAppVersion "5.3.0"
+#define MyAppVersion "5.4.0"
 #define MyAppPublisher "SHINJI SAKIYAMA (Bayanihan • Magna Carta • Kapamilya)"
 #define MyAppURL "https://kapamilya.gitlab.io"
 #define MyAppExeName "KapamilyaSerena.exe"
@@ -39,7 +39,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ShowLanguageDialog=yes
 UsePreviousLanguage=no
-VersionInfoVersion=5.3.0.0
+VersionInfoVersion=5.4.0.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Official Inno Setup 7.x+ 4-Language Accessible Installer (JA/EN/TL/ES with Single-Play Kapamilya BGM — Tribute to Tomato-san of Fukushima)
 VersionInfoCopyright=Copyright (c) 2026 SHINJI SAKIYAMA. All Rights Reserved.
@@ -165,12 +165,12 @@ Source: "..\waves\tagalog_lock.wav"; DestDir: "{app}\waves"; Flags: ignoreversio
 Source: "..\dic\kanji_dic.txt"; DestDir: "{app}\dic"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
+Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; HotKey: "ctrl+alt+k"
 Name: "{group}\{#MyAppShortName} (UI Access - Secure Desktop)"; Filename: "{app}\{#MyAppUiAccessExeName}"; WorkingDir: "{app}"
 Name: "{group}\{cm:ReadmeShortcut}"; Filename: "{app}\documentation\README.txt"; WorkingDir: "{app}\documentation"
 Name: "{group}\{cm:HtmlGuideShortcut}"; Filename: "{app}\documentation\userGuide.html"; WorkingDir: "{app}\documentation"
 Name: "{group}\{cm:UninstallProgram,{#MyAppShortName}}"; Filename: "{uninstallexe}"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon; HotKey: "ctrl+alt+k"
 
 [Registry]
 ; Windows Ease of Access / Assistive Technology (Secure Desktop & Winlogon Support)
