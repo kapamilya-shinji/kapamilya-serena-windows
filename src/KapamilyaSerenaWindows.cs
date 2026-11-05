@@ -5329,7 +5329,7 @@ namespace KapamilyaSerenaWindows
                     string pagesDl = GITLAB_RAW_EXE_URL, repoDl = GITLAB_RAW_EXE_URL;
                     long pagesMs = long.MaxValue, repoMs = long.MaxValue;
 
-                    var tPages = Task.Run(() =>
+                    var tPages = System.Threading.Tasks.Task.Run(() =>
                     {
                         try
                         {
@@ -5355,7 +5355,7 @@ namespace KapamilyaSerenaWindows
                         catch { }
                     });
 
-                    var tRepo = Task.Run(() =>
+                    var tRepo = System.Threading.Tasks.Task.Run(() =>
                     {
                         try
                         {
@@ -5378,7 +5378,7 @@ namespace KapamilyaSerenaWindows
                         catch { }
                     });
 
-                    Task.WaitAll(new Task[] { tPages, tRepo }, 7000);
+                    System.Threading.Tasks.Task.WaitAll(new System.Threading.Tasks.Task[] { tPages, tRepo }, 7000);
 
                     if (pagesMs <= repoMs && !string.IsNullOrEmpty(pagesVer))
                     {
