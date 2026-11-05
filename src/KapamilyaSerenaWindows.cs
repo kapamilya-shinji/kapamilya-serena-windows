@@ -570,15 +570,14 @@ namespace KapamilyaSerenaWindows
         private const int HK_FOCUS_VERBOSITY = 1037;      // Ctrl+Shift+F (Tabフォーカス読み上げ: アイテム・種類・状態のみ ⇄ すべて読む 切替)
         private const int HK_CTRL_ALT_K = 1038;           // Ctrl+Alt+K (グローバル起動＆稼働中アクション: メイン画面表示 or 再起動)
 
-        public const string CURRENT_VERSION = "5.4.0";
+        public const string CURRENT_VERSION = "5.5.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
         public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
         public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.1 (MataNgKapamilyaLiveTagapagsalaysay | TagasuriNgPaninda | TagabasaNgDokumentoAtTalaan | KapamilyaBayanihanLink)";
         public const string GITLAB_RAW_VERSION_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/version.txt";
         public const string GITLAB_RAW_EXE_URL = "https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/dist/KapamilyaSerena.exe";
-        public const string GITHUB_RELEASE_API = "https://api.github.com/repos/shinji5683/kapamilya-serena-windows/releases/latest";
-        public const string GITHUB_RAW_VERSION_URL = "https://raw.githubusercontent.com/shinji5683/kapamilya-serena-windows/main/version.txt";
-        public const string GITHUB_RAW_EXE_URL = "https://raw.githubusercontent.com/shinji5683/kapamilya-serena-windows/main/dist/KapamilyaSerena.exe";
+        public const string GITLAB_PAGES_MANIFEST_URL = "https://kapamilya.gitlab.io/latest.json";
+        public const string GITLAB_SERENA_MANIFEST_URL = "https://gitlab.com/kapamilya/serena/-/raw/main/latest.json";
 
         public const string TAGALOG_STARTUP_GREETING =
             "Maligayang pagdating sa ating tahanan! Narito na ang iyong Kapamilya Serena. Kahit nasaan ka man, pamilya tayo! Mahal ka namin, ingat lagi at Mabuhay!";
@@ -5325,46 +5324,71 @@ namespace KapamilyaSerenaWindows
                     wc.Headers.Add("User-Agent", "KapamilyaSerena-AutoUpdater/" + CURRENT_VERSION);
                     wc.Encoding = Encoding.UTF8;
 
-                    // 1. Primary: Check official GitLab (kapamilya/kapamilya-serena-windows) version.txt
-                    try
-                    {
-                        string glTxt = wc.DownloadString(GITLAB_RAW_VERSION_URL + "?t=" + DateTime.UtcNow.Ticks);
-                        if (!string.IsNullOrWhiteSpace(glTxt))
-                        {
-                            remoteVersion = glTxt.Trim().TrimStart('v', 'V');
-                            downloadUrl = GITLAB_RAW_EXE_URL;
-                        }
-                    }
-                    catch { }
+                    // Dual-Endpoint Parallel Speed Racer: GitLab Pages vs GitLab Repository
+                    string pagesVer = null, repoVer = null;
+                    string pagesDl = GITLAB_RAW_EXE_URL, repoDl = GITLAB_RAW_EXE_URL;
+                    long pagesMs = long.MaxValue, repoMs = long.MaxValue;
 
-                    // 2. Fallback: Check remote GitHub raw version.txt on main branch
-                    if (string.IsNullOrEmpty(remoteVersion))
+                    var tPages = Task.Run(() =>
                     {
                         try
                         {
-                            string vTxt = wc.DownloadString(GITHUB_RAW_VERSION_URL + "?t=" + DateTime.UtcNow.Ticks);
-                            if (!string.IsNullOrWhiteSpace(vTxt))
+                            var sw = Stopwatch.StartNew();
+                            var req = (HttpWebRequest)WebRequest.Create(GITLAB_PAGES_MANIFEST_URL + "?t=" + DateTime.UtcNow.Ticks);
+                            req.Timeout = 6000;
+                            req.UserAgent = "KapamilyaSerena-AutoUpdater/" + CURRENT_VERSION;
+                            using (var resp = (HttpWebResponse)req.GetResponse())
+                            using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                             {
-                                remoteVersion = vTxt.Trim().TrimStart('v', 'V');
-                                downloadUrl = GITHUB_RAW_EXE_URL;
+                                string json = sr.ReadToEnd();
+                                pagesMs = Math.Max(1L, sw.ElapsedMilliseconds);
+                                Match mSec = Regex.Match(json, "\"kapamilya-serena-windows\"\\s*:\\s*\\{([\\s\\S]*?)\\}");
+                                if (mSec.Success)
+                                {
+                                    Match mV = Regex.Match(mSec.Groups[1].Value, "\"version\"\\s*:\\s*\"([^\"]+)\"");
+                                    if (mV.Success) pagesVer = mV.Groups[1].Value.Trim().TrimStart('v', 'V');
+                                    Match mU = Regex.Match(mSec.Groups[1].Value, "\"gitlab_pages_url\"\\s*:\\s*\"([^\"]+)\"");
+                                    if (mU.Success) pagesDl = mU.Groups[1].Value.Trim();
+                                }
                             }
                         }
                         catch { }
-                    }
+                    });
 
-                    // 3. Fallback: Check remote GitHub Releases latest API
-                    if (string.IsNullOrEmpty(remoteVersion))
+                    var tRepo = Task.Run(() =>
                     {
                         try
                         {
-                            string json = wc.DownloadString(GITHUB_RELEASE_API);
-                            Match mTag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"");
-                            if (mTag.Success) remoteVersion = mTag.Groups[1].Value.Trim();
-
-                            Match mUrl = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*KapamilyaSerena\\.exe)\"");
-                            if (mUrl.Success) downloadUrl = mUrl.Groups[1].Value.Trim();
+                            var sw = Stopwatch.StartNew();
+                            var req = (HttpWebRequest)WebRequest.Create(GITLAB_RAW_VERSION_URL + "?t=" + DateTime.UtcNow.Ticks);
+                            req.Timeout = 6000;
+                            req.UserAgent = "KapamilyaSerena-AutoUpdater/" + CURRENT_VERSION;
+                            using (var resp = (HttpWebResponse)req.GetResponse())
+                            using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                            {
+                                string glTxt = sr.ReadToEnd();
+                                repoMs = Math.Max(1L, sw.ElapsedMilliseconds);
+                                if (!string.IsNullOrWhiteSpace(glTxt))
+                                {
+                                    repoVer = glTxt.Trim().TrimStart('v', 'V');
+                                    repoDl = GITLAB_RAW_EXE_URL;
+                                }
+                            }
                         }
                         catch { }
+                    });
+
+                    Task.WaitAll(new Task[] { tPages, tRepo }, 7000);
+
+                    if (pagesMs <= repoMs && !string.IsNullOrEmpty(pagesVer))
+                    {
+                        remoteVersion = pagesVer;
+                        downloadUrl = pagesDl;
+                    }
+                    else if (!string.IsNullOrEmpty(repoVer))
+                    {
+                        remoteVersion = repoVer;
+                        downloadUrl = repoDl;
                     }
 
                     if (string.IsNullOrEmpty(remoteVersion))
@@ -5386,6 +5410,8 @@ namespace KapamilyaSerenaWindows
                         return;
                     }
 
+                    if (this.IsDisposed || !this.IsHandleCreated) return;
+
                     // Polite Yes/No Confirmation Dialog (Never force update without asking; zero donation prompts!)
                     PlaySerenaStartupChime();
                     SpeakMultilingual("新しいバージョン v" + remoteVersion + " がリモートリポジトリにあります。今すぐダウンロードして更新しますか？ はい、または、いいえ を選択してください。", interrupt: true);
@@ -5393,6 +5419,7 @@ namespace KapamilyaSerenaWindows
                     DialogResult dr = DialogResult.No;
                     this.Invoke(new Action(() =>
                     {
+                        if (this.IsDisposed) return;
                         dr = MessageBox.Show(
                             this,
                             "リモートリポジトリに新しいバージョン (v" + remoteVersion + ") が見つかりました。\r\n" +
