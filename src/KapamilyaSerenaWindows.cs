@@ -1,5 +1,5 @@
 // ============================================================================
-// Kapamilya Serena (v5.4.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
+// Kapamilya Serena (v5.6.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 // Sacred Covenant: Under the Banner of Bantay ng Dangal
@@ -570,7 +570,7 @@ namespace KapamilyaSerenaWindows
         private const int HK_FOCUS_VERBOSITY = 1037;      // Ctrl+Shift+F (Tabフォーカス読み上げ: アイテム・種類・状態のみ ⇄ すべて読む 切替)
         private const int HK_CTRL_ALT_K = 1038;           // Ctrl+Alt+K (グローバル起動＆稼働中アクション: メイン画面表示 or 再起動)
 
-        public const string CURRENT_VERSION = "5.5.0";
+        public const string CURRENT_VERSION = "5.6.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
         public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
         public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.1 (MataNgKapamilyaLiveTagapagsalaysay | TagasuriNgPaninda | TagabasaNgDokumentoAtTalaan | KapamilyaBayanihanLink)";
@@ -1653,6 +1653,7 @@ namespace KapamilyaSerenaWindows
 
                         if (key == Keys.Space)
                         {
+                            PlayKrisDrawClick();
                             ThreadPool.QueueUserWorkItem(_ =>
                             {
                                 Thread.Sleep(55);
@@ -2021,10 +2022,16 @@ namespace KapamilyaSerenaWindows
                 if (_virtualCharIndex < 0)
                 {
                     _virtualCharIndex = 0;
+                    PlayKrisSlashEdge(0.2f);
                 }
                 else if (_virtualCharIndex >= lineText.Length)
                 {
                     _virtualCharIndex = lineText.Length - 1;
+                    PlayKrisSlashEdge(0.8f);
+                }
+                else
+                {
+                    PlayFocusChime(0.5f, 0.5f);
                 }
 
                 char c = lineText[_virtualCharIndex];
@@ -3676,40 +3683,212 @@ namespace KapamilyaSerenaWindows
 
         public static void PlaySerenaStartupChime()
         {
-            PlaySynthesizedChordSequence(
-                new double[] { 523.25, 659.25, 783.99, 1046.50 },
-                new int[] { 90, 90, 90, 180 },
-                0.5f);
+            PlayKrisSoundBuffer(SynthesizeKrisDrawMono(340), 0.5f, sync: true);
         }
 
         public static void PlaySerenaShutdownChime()
         {
-            PlaySynthesizedChordSequence(
-                new double[] { 1046.50, 783.99, 659.25, 523.25 },
-                new int[] { 95, 95, 95, 200 },
-                0.5f);
+            PlayKrisSoundBuffer(SynthesizeKrisSheatheMono(340), 0.5f, sync: true);
+        }
+
+        public static void PlayKrisDrawClick()
+        {
+            if (!Thread.CurrentThread.IsThreadPoolThread)
+            {
+                ThreadPool.QueueUserWorkItem(_ => PlayKrisSoundBuffer(SynthesizeKrisDrawMono(140), 0.5f, sync: true));
+                return;
+            }
+            PlayKrisSoundBuffer(SynthesizeKrisDrawMono(140), 0.5f, sync: true);
+        }
+
+        public static void PlayKrisSlashEdge(float normX)
+        {
+            if (!Thread.CurrentThread.IsThreadPoolThread)
+            {
+                ThreadPool.QueueUserWorkItem(_ => PlayKrisSoundBuffer(SynthesizeKrisSlashEdgeMono(125), normX, sync: true));
+                return;
+            }
+            PlayKrisSoundBuffer(SynthesizeKrisSlashEdgeMono(125), normX, sync: true);
         }
 
         public static void PlayScreenLockChime()
         {
-            PlaySynthesizedChordSequence(
-                new double[] { 880.0, 587.33 },
-                new int[] { 70, 120 },
-                0.5f);
+            PlayKrisSoundBuffer(SynthesizeKrisSheatheMono(240), 0.5f, sync: true);
         }
 
         public static void PlayFocusChime(float normX, float normY)
         {
-            double pitchHz = 720.0 - (Math.Max(0f, Math.Min(1f, normY)) * 260.0);
             if (!Thread.CurrentThread.IsThreadPoolThread)
             {
-                ThreadPool.QueueUserWorkItem(_ => PlaySynthesizedChordSequence(new double[] { pitchHz }, new int[] { 25 }, normX));
+                ThreadPool.QueueUserWorkItem(_ => PlayKrisSoundBuffer(SynthesizeKrisSwingFlickMono(56), normX, sync: true));
                 return;
             }
-            PlaySynthesizedChordSequence(
-                new double[] { pitchHz },
-                new int[] { 25 },
-                normX);
+            PlayKrisSoundBuffer(SynthesizeKrisSwingFlickMono(56), normX, sync: true);
+        }
+
+        private static short[] SynthesizeKrisDrawMono(int durationMs)
+        {
+            int sr = 44100;
+            int n = (sr * durationMs) / 1000;
+            short[] pcm = new short[n];
+            uint seed = 0x5A179E3Du;
+            double p1 = 0, p2 = 0, p3 = 0, p4 = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / sr;
+                double prog = (double)i / n;
+                seed = seed * 1664525u + 1013904223u;
+                double noise = ((seed & 0xFFFF) / 32768.0) - 1.0;
+                double collar = t < 0.016 ? Math.Sin(2.0 * Math.PI * 1950.0 * t) * Math.Exp(-t * 240.0) * 0.45 : 0.0;
+                double labe = Math.Sin(2.0 * Math.PI * 19.0 * t);
+                double f1 = 1280.0 + 1850.0 * Math.Pow(prog, 1.15) + 270.0 * labe;
+                double f2 = f1 * 1.618;
+                p1 += 2.0 * Math.PI * f1 / sr;
+                p2 += 2.0 * Math.PI * f2 / sr;
+                p3 += 2.0 * Math.PI * 3380.0 / sr;
+                p4 += 2.0 * Math.PI * 5240.0 / sr;
+                double scrapeEnv = Math.Sin(Math.PI * Math.Min(1.0, prog * 1.12)) * Math.Exp(-prog * 1.25);
+                double scrape = (Math.Sin(p1) * 0.48 + Math.Sin(p2) * 0.28 + noise * 0.24) * scrapeEnv * (0.78 + 0.22 * labe);
+                double ringEnv = Math.Exp(-t * (durationMs < 180 ? 22.0 : 10.5));
+                double ring = (Math.Sin(p3) * 0.34 + Math.Sin(p4) * 0.20) * ringEnv;
+                double v = (collar + scrape * 0.72 + ring * 0.62) * 0.85;
+                if (v > 0.98) v = 0.98; else if (v < -0.98) v = -0.98;
+                pcm[i] = (short)(v * 32767.0);
+            }
+            return pcm;
+        }
+
+        private static short[] SynthesizeKrisSheatheMono(int durationMs)
+        {
+            int sr = 44100;
+            int n = (sr * durationMs) / 1000;
+            short[] pcm = new short[n];
+            uint seed = 0x9E3779B9u;
+            double p1 = 0, p2 = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / sr;
+                double prog = (double)i / n;
+                seed = seed * 1664525u + 1013904223u;
+                double noise = ((seed & 0xFFFF) / 32768.0) - 1.0;
+                double slidePart = prog < 0.78 ? (prog / 0.78) : 1.0;
+                double labe = Math.Sin(2.0 * Math.PI * 16.0 * t);
+                double f1 = 2850.0 - 1780.0 * slidePart + 190.0 * labe;
+                p1 += 2.0 * Math.PI * f1 / sr;
+                p2 += 2.0 * Math.PI * (f1 * 1.48) / sr;
+                double slideEnv = prog < 0.78 ? Math.Sin(Math.PI * slidePart) * 0.72 : 0.0;
+                double slide = (Math.Sin(p1) * 0.50 + Math.Sin(p2) * 0.25 + noise * 0.25) * slideEnv;
+                double lockClick = 0.0;
+                if (prog >= 0.76)
+                {
+                    double lt = (prog - 0.76) * (durationMs / 1000.0);
+                    lockClick = (Math.Sin(2.0 * Math.PI * 410.0 * lt) * 0.62 +
+                                 Math.Sin(2.0 * Math.PI * 1180.0 * lt) * 0.38 +
+                                 noise * 0.25) * Math.Exp(-lt * 85.0) * 0.92;
+                }
+                double v = (slide + lockClick) * 0.85;
+                if (v > 0.98) v = 0.98; else if (v < -0.98) v = -0.98;
+                pcm[i] = (short)(v * 32767.0);
+            }
+            return pcm;
+        }
+
+        private static short[] SynthesizeKrisSwingFlickMono(int durationMs)
+        {
+            int sr = 44100;
+            int n = (sr * durationMs) / 1000;
+            short[] pcm = new short[n];
+            uint seed = 0xA53C9E11u;
+            double pAir = 0, pEdge = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / sr;
+                double prog = (double)i / n;
+                seed = seed * 1664525u + 1013904223u;
+                double noise = ((seed & 0xFFFF) / 32768.0) - 1.0;
+                double env = Math.Sin(Math.PI * prog) * Math.Exp(-prog * 1.35);
+                double fAir = 480.0 + 760.0 * Math.Sin(Math.PI * prog);
+                double fEdge = 2150.0 + 420.0 * Math.Sin(2.0 * Math.PI * 24.0 * t);
+                pAir += 2.0 * Math.PI * fAir / sr;
+                pEdge += 2.0 * Math.PI * fEdge / sr;
+                double v = (Math.Sin(pAir) * 0.45 + Math.Sin(pEdge) * 0.22 + noise * 0.33) * env * 0.58;
+                if (v > 0.98) v = 0.98; else if (v < -0.98) v = -0.98;
+                pcm[i] = (short)(v * 32767.0);
+            }
+            return pcm;
+        }
+
+        private static short[] SynthesizeKrisSlashEdgeMono(int durationMs)
+        {
+            int sr = 44100;
+            int n = (sr * durationMs) / 1000;
+            short[] pcm = new short[n];
+            uint seed = 0x7F4A7C15u;
+            double pSlash = 0, pSteel = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / sr;
+                double prog = (double)i / n;
+                seed = seed * 1664525u + 1013904223u;
+                double noise = ((seed & 0xFFFF) / 32768.0) - 1.0;
+                double fSlash = 3400.0 * Math.Exp(-prog * 3.1) + 290.0;
+                double fSteel = 2880.0 + 360.0 * Math.Sin(2.0 * Math.PI * 30.0 * t);
+                pSlash += 2.0 * Math.PI * fSlash / sr;
+                pSteel += 2.0 * Math.PI * fSteel / sr;
+                double env = Math.Exp(-t * 32.0);
+                double impact = t < 0.015 ? (noise * 0.65 + Math.Sin(2.0 * Math.PI * 920.0 * t) * 0.35) * Math.Exp(-t * 170.0) : 0.0;
+                double v = (impact * 0.65 + (Math.Sin(pSlash) * 0.50 + Math.Sin(pSteel) * 0.30 + noise * 0.20) * env * 0.78) * 0.88;
+                if (v > 0.98) v = 0.98; else if (v < -0.98) v = -0.98;
+                pcm[i] = (short)(v * 32767.0);
+            }
+            return pcm;
+        }
+
+        private static void PlayKrisSoundBuffer(short[] monoPcm, float panX, bool sync)
+        {
+            try
+            {
+                int sampleRate = 44100;
+                int totalSamples = monoPcm.Length;
+                int dataBytes = totalSamples * 4;
+                float clampedPan = Math.Max(0.0f, Math.Min(1.0f, panX));
+                double leftGain = Math.Min(1.0, (1.0 - clampedPan) * 1.35);
+                double rightGain = Math.Min(1.0, clampedPan * 1.35);
+
+                using (MemoryStream ms = new MemoryStream(44 + dataBytes))
+                using (BinaryWriter bw = new BinaryWriter(ms))
+                {
+                    bw.Write(Encoding.ASCII.GetBytes("RIFF"));
+                    bw.Write(36 + dataBytes);
+                    bw.Write(Encoding.ASCII.GetBytes("WAVE"));
+                    bw.Write(Encoding.ASCII.GetBytes("fmt "));
+                    bw.Write(16);
+                    bw.Write((short)1);
+                    bw.Write((short)2);
+                    bw.Write(sampleRate);
+                    bw.Write(sampleRate * 4);
+                    bw.Write((short)4);
+                    bw.Write((short)16);
+                    bw.Write(Encoding.ASCII.GetBytes("data"));
+                    bw.Write(dataBytes);
+
+                    for (int i = 0; i < totalSamples; i++)
+                    {
+                        short s = monoPcm[i];
+                        short l = (short)(s * leftGain);
+                        short r = (short)(s * rightGain);
+                        bw.Write(l);
+                        bw.Write(r);
+                    }
+                    ms.Position = 0;
+                    using (SoundPlayer player = new SoundPlayer(ms))
+                    {
+                        if (sync) player.PlaySync();
+                        else player.Play();
+                    }
+                }
+            }
+            catch { }
         }
 
         private static void PlaySynthesizedChordSequence(double[] freqs, int[] durationsMs, float panX)
@@ -4275,13 +4454,13 @@ namespace KapamilyaSerenaWindows
 
                 if (hitStart)
                 {
-                    PlayFocusChime(0.2f, 0.1f);
+                    PlayKrisSlashEdge(0.2f);
                     SpeakMultilingual("先頭行: " + entry.Text, interrupt: true);
                     return;
                 }
                 if (hitEnd)
                 {
-                    PlayFocusChime(0.8f, 0.9f);
+                    PlayKrisSlashEdge(0.8f);
                     SpeakMultilingual("最終行: " + entry.Text, interrupt: true);
                     return;
                 }
@@ -4444,7 +4623,7 @@ namespace KapamilyaSerenaWindows
 
                     if (matches.Count == 0)
                     {
-                        PlayFocusChime(0.5f, 0.85f);
+                        PlayKrisSlashEdge(0.5f);
                         SpeakMultilingual("この画面に" + jpLabel + "はありません。", interrupt: true);
                         return;
                     }
@@ -6956,6 +7135,7 @@ namespace KapamilyaSerenaWindows
                     }
                     else if (direction == "activate")
                     {
+                        PlayKrisDrawClick();
                         string actName = ExtractElementNameWithMsaaAndGemma4SelfHealing(_navigatorObject);
                         object invObj;
                         if (_navigatorObject.TryGetCurrentPattern(InvokePattern.Pattern, out invObj))
@@ -6971,7 +7151,7 @@ namespace KapamilyaSerenaWindows
 
                     if (target == null)
                     {
-                        PlayFocusChime(0.5f, 0.85f);
+                        PlayKrisSlashEdge(0.5f);
                         SpeakMultilingual("これ以上 " + dirJa + " はありません（階層の端です）。", interrupt: true);
                         return;
                     }
