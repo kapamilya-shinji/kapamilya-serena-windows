@@ -9,7 +9,7 @@
 
 #define MyAppName "Kapamilya Serena for Windows"
 #define MyAppShortName "Kapamilya Serena"
-#define MyAppVersion "5.6.0"
+#define MyAppVersion "5.7.0"
 #define MyAppPublisher "SHINJI SAKIYAMA (Bayanihan • Magna Carta • Kapamilya)"
 #define MyAppURL "https://kapamilya.gitlab.io"
 #define MyAppExeName "KapamilyaSerena.exe"
@@ -39,9 +39,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ShowLanguageDialog=yes
 UsePreviousLanguage=no
-VersionInfoVersion=5.6.0.0
+VersionInfoVersion=5.7.0.0
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppName} Official Inno Setup 7.x+ 4-Language Accessible Installer (JA/EN/TL/ES with Single-Play Kapamilya BGM — Tribute to Tomato-san of Fukushima)
+VersionInfoDescription={#MyAppName} Official Inno Setup 7.x+ 5-Language Accessible Installer (JA/EN/TL/CEB/ES with Single-Play Kapamilya BGM — Tribute to Tomato-san of Fukushima)
 VersionInfoCopyright=Copyright (c) 2026 SHINJI SAKIYAMA. All Rights Reserved.
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
@@ -51,82 +51,98 @@ CloseApplications=no
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "tl"; MessagesFile: "Tagalog.isl"
+Name: "ceb"; MessagesFile: "Cebuano.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [CustomMessages]
 ja.StartupTaskDesc=Windows ログオン時に Kapamilya Serena を自動起動する
 en.StartupTaskDesc=Automatically start Kapamilya Serena when Windows logs on
 tl.StartupTaskDesc=Awtomatikong buksan ang Kapamilya Serena pagka-log in sa Windows
+ceb.StartupTaskDesc=Awtomatikong ablihan ang Kapamilya Serena pag-log in sa Windows
 es.StartupTaskDesc=Iniciar Kapamilya Serena automáticamente al iniciar sesión en Windows
 
 ja.StartupGroupDesc=自動起動オプション:
 en.StartupGroupDesc=Auto-Start Options:
 tl.StartupGroupDesc=Opsyon sa Awtomatikong Pagbukas:
+ceb.StartupGroupDesc=Opsyon sa Awtomatikong Pag-abli:
 es.StartupGroupDesc=Opciones de inicio automático:
 
 ja.ReadmeShortcut=README (ユーザーガイド)
 en.ReadmeShortcut=README (User Guide)
 tl.ReadmeShortcut=README (Gabay sa Gumagamit)
+ceb.ReadmeShortcut=README (Giya sa Tiggamit)
 es.ReadmeShortcut=README (Guía del Usuario)
 
 ja.HtmlGuideShortcut=HTML ユーザーガイド
 en.HtmlGuideShortcut=HTML User Guide
 tl.HtmlGuideShortcut=HTML na Gabay sa Gumagamit
+ceb.HtmlGuideShortcut=HTML nga Giya sa Tiggamit
 es.HtmlGuideShortcut=Guía del Usuario en HTML
 
 ja.OpenReadmePostInstall=README（ユーザーガイド・ショートカット一覧）を開く
 en.OpenReadmePostInstall=Open README (User Guide & Shortcut Reference)
 tl.OpenReadmePostInstall=Buksan ang README (Gabay sa Gumagamit at Listahan ng Shortcut)
+ceb.OpenReadmePostInstall=Ablihi ang README (Giya sa Tiggamit ug Listahan sa Shortcut)
 es.OpenReadmePostInstall=Abrir README (Guía del Usuario y Atajos)
 
 ja.MuteBgmBtn=BGMを止める (&M)
 en.MuteBgmBtn=Stop BGM (&M)
 tl.MuteBgmBtn=Ihinto ang BGM (&M)
+ceb.MuteBgmBtn=Undangon ang BGM (&M)
 es.MuteBgmBtn=Detener BGM (&M)
 
 ja.BgmStoppedCaption=BGM 消音済み
 en.BgmStoppedCaption=BGM Muted
 tl.BgmStoppedCaption=Naka-mute na ang BGM
+ceb.BgmStoppedCaption=Naka-mute na ang BGM
 es.BgmStoppedCaption=BGM Silenciado
 
 ja.PageWelcome=[画面 1/6: セットアップへようこそ — 次へボタンを押してください]
 en.PageWelcome=[Step 1/6: Welcome to Setup — Press Next to continue]
 tl.PageWelcome=[Hakbang 1/6: Maligayang Pagdating — Pindutin ang Susunod]
+ceb.PageWelcome=[Lakang 1/6: Maayong Pag-abot — Pindota ang Sunod]
 es.PageWelcome=[Paso 1/6: Bienvenido — Presione Siguiente]
 
 ja.PageLicense=[画面 2/6: 使用許諾契約の確認 — 同意するラジオボタンを選んで次へ]
 en.PageLicense=[Step 2/6: License Agreement — Select I Accept and press Next]
 tl.PageLicense=[Hakbang 2/6: Kasunduan sa Lisensya — Piliin ang Tinatanggap ko at Susunod]
+ceb.PageLicense=[Lakang 2/6: Kasabutan sa Lisensya — Pilia ang Gidawat nako ug Sunod]
 es.PageLicense=[Paso 2/6: Acuerdo de Licencia — Seleccione Acepto y Siguiente]
 
 ja.PageSelectDir=[画面 3/6: インストール先フォルダの選択 — そのまま次へで標準フォルダへ]
 en.PageSelectDir=[Step 3/6: Select Destination Folder — Press Next for default folder]
 tl.PageSelectDir=[Hakbang 3/6: Piliin ang Folder — Pindutin ang Susunod]
+ceb.PageSelectDir=[Lakang 3/6: Pilia ang Folder — Pindota ang Sunod]
 es.PageSelectDir=[Paso 3/6: Carpeta de Destino — Presione Siguiente]
 
 ja.PageSelectGroup=[画面 4/6: スタートメニューフォルダの選択 — そのまま次へ]
 en.PageSelectGroup=[Step 4/6: Select Start Menu Folder — Press Next]
 tl.PageSelectGroup=[Hakbang 4/6: Start Menu Folder — Pindutin ang Susunod]
+ceb.PageSelectGroup=[Lakang 4/6: Start Menu Folder — Pindota ang Sunod]
 es.PageSelectGroup=[Paso 4/6: Carpeta del Menú Inicio — Presione Siguiente]
 
 ja.PageSelectTasks=[画面 5/6: 追加タスク（デスクトップアイコン・自動起動）の選択 — スペースで切替、次へ]
 en.PageSelectTasks=[Step 5/6: Select Additional Tasks (Desktop Icon & Auto-Start) — Space to toggle, Next]
 tl.PageSelectTasks=[Hakbang 5/6: Karagdagang Gawain (Icon at Auto-Start) — Space upang pumili, Susunod]
+ceb.PageSelectTasks=[Lakang 5/6: Dugang nga Buluhaton (Icon ug Auto-Start) — Space aron pilion, Sunod]
 es.PageSelectTasks=[Paso 5/6: Tareas Adicionales (Icono e Inicio Automático) — Espacio para marcar, Siguiente]
 
 ja.PageReady=[画面 6/6: インストール準備完了 — インストールボタンを押すと開始します]
 en.PageReady=[Step 6/6: Ready to Install — Press Install button to begin]
 tl.PageReady=[Hakbang 6/6: Handa nang I-install — Pindutin ang I-install]
+ceb.PageReady=[Lakang 6/6: Andam na sa Pag-instalar — Pindota ang I-instalar]
 es.PageReady=[Paso 6/6: Listo para Instalar — Presione Instalar]
 
 ja.PageInstalling=[インストール実行中 — しばらくお待ちください]
 en.PageInstalling=[Installing — Please wait]
 tl.PageInstalling=[Nag-i-install — Pakihintay]
+ceb.PageInstalling=[Nag-instalar — Palihog paghulat]
 es.PageInstalling=[Instalando — Por favor espere]
 
 ja.PageFinished=[インストール完了 — 完了ボタンを押すと終了します]
 en.PageFinished=[Setup Completed — Press Finish button to exit]
 tl.PageFinished=[Tapos na ang Pag-install — Pindutin ang Tapusin]
+ceb.PageFinished=[Human na ang Pag-instalar — Pindota ang Humanon]
 es.PageFinished=[Instalación Completada — Presione Finalizar]
 
 [Dirs]

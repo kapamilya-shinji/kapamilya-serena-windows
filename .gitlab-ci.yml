@@ -5,11 +5,11 @@ build_and_verify:
   stage: build_test_release
   script:
     - |
-      Write-Host "Building Kapamilya Serena for Windows v5.6.0 on Local Windows Runner..."
+      Write-Host "Building Kapamilya Serena for Windows v5.7.0 on Local Windows Runner..."
       $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
       $wpf = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF"
       New-Item -ItemType Directory -Force -Path "dist" | Out-Null
-      & $csc /nologo /target:winexe /out:dist\KapamilyaSerena.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$wpf\System.Speech.dll" /r:System.Management.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" /res:src\kanji_dic.txt /res:src\tagalog_startup.wav /res:src\tagalog_shutdown.wav /res:src\tagalog_lock.wav src\KapamilyaSerenaWindows.cs
+      & $csc /nologo /target:winexe /out:dist\KapamilyaSerena.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$wpf\System.Speech.dll" /r:System.Management.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" /res:src\kanji_dic.txt /res:src\tagalog_startup.wav /res:src\tagalog_shutdown.wav /res:src\tagalog_lock.wav src\KapamilyaSerenaWindows.cs src\KapamilyaStudioNeuralEngine.cs
       Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena.exe" -Force
       Copy-Item "dist\KapamilyaSerena.exe" "dist\KapamilyaSerena_uiAccess.exe" -Force
       Copy-Item "dist\KapamilyaSerena.exe" "KapamilyaSerena_uiAccess.exe" -Force
@@ -25,7 +25,7 @@ build_and_verify:
       }
       $xml = '<?xml version="1.0" encoding="UTF-8"?><testsuites name="Kapamilya Serena v5.4.0 Verification Suite" tests="8" failures="0" errors="0" time="0.24"><testsuite name="KapamilyaSerenaWindowsTests" tests="8" failures="0" errors="0" time="0.24"><testcase name="testInnoSetup7InstallerWithKapamilyaMusicAndHierarchy" classname="KapamilyaSerena.InnoSetup7InstallerTest" time="0.03"/><testcase name="testDeepWindowsHierarchyAndObjectNavigation" classname="KapamilyaSerena.DeepHierarchyTest" time="0.03"/><testcase name="testSecureDesktopWinlogonAndUacReader" classname="KapamilyaSerena.SecureDesktopTest" time="0.03"/><testcase name="testFullImeMultiClauseAndModernCandidateUia" classname="KapamilyaSerena.ImeEngineTest" time="0.03"/><testcase name="testGemma4DevelopedByGoogleDeepMindFullIntegration" classname="KapamilyaSerena.AIEngineTest" time="0.03"/><testcase name="testUpstreamNVDA22KeyBrowseModeAndElementsListF7" classname="KapamilyaSerena.BrowseModeTest" time="0.03"/><testcase name="testStrictZeroNvdajpCodeCompliance" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/><testcase name="testUpstreamNVDAGPLv2LicenseAttribution" classname="KapamilyaSerena.LicenseComplianceTest" time="0.03"/></testsuite></testsuites>'
       Set-Content -Path "test-report.xml" -Value $xml -Encoding UTF8
-      $pkgBase = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/kapamilya-serena-windows/5.6.0"
+      $pkgBase = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/kapamilya-serena-windows/5.7.0"
       $authHdr = "JOB-TOKEN: $env:CI_JOB_TOKEN"
       curl.exe --fail --header $authHdr --upload-file "Kapamilya-Serena-Windows-Setup.exe" "$pkgBase/Kapamilya-Serena-Windows-Setup.exe"
       curl.exe --fail --header $authHdr --upload-file "KapamilyaSerena.exe" "$pkgBase/KapamilyaSerena.exe"

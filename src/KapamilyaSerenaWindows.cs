@@ -1,5 +1,5 @@
 // ============================================================================
-// Kapamilya Serena (v5.6.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
+// Kapamilya Serena (v5.7.0 — NVDA & Freedom Scientific JAWS Surpassing Edition)
 // Official Name: Kapamilya Serena (for Windows 11, Windows 10 & Windows 8.1)
 // Exclusive Copyright & IP Owner of Original Code: SHINJI SAKIYAMA (shinjisakiyama@gmail.com)
 // Sacred Covenant: Under the Banner of Bantay ng Dangal
@@ -25,7 +25,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Automation;
 using System.Windows.Forms;
-using Microsoft.Win32;
+using Microsoft.Win32;
+using KapamilyaStudioNeuralCore;
 
 namespace KapamilyaSerenaWindows
 {
@@ -264,7 +265,7 @@ namespace KapamilyaSerenaWindows
                             scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
                             scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDir });
                             scType.InvokeMember("Hotkey", BindingFlags.SetProperty, null, shortcut, new object[] { "Ctrl+Alt+K" });
-                            scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.4.0 (Ctrl+Alt+K) — Powered by Gemma 4 (Developed by Google DeepMind)" });
+                            scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Kapamilya Serena v5.7.0 (Ctrl+Alt+K) — Powered by Gemma 4 (Developed by Google DeepMind)" });
                             scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
                         }
                         catch { }
@@ -570,7 +571,7 @@ namespace KapamilyaSerenaWindows
         private const int HK_FOCUS_VERBOSITY = 1037;      // Ctrl+Shift+F (Tabフォーカス読み上げ: アイテム・種類・状態のみ ⇄ すべて読む 切替)
         private const int HK_CTRL_ALT_K = 1038;           // Ctrl+Alt+K (グローバル起動＆稼働中アクション: メイン画面表示 or 再起動)
 
-        public const string CURRENT_VERSION = "5.6.0";
+        public const string CURRENT_VERSION = "5.7.0";
         public const string GEMMA4_ATTRIBUTION = "EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)";
         public const string EMBEDDING_GEMMA2_SIGNATURE = "EmbeddingGemma 2 (Developed by Google DeepMind) — 128D Matryoshka Multimodal UI Vector Core";
         public const string NEXTGEN_AI_SUITE_SIGNATURE = "KapamilyaNextGenAiSuite v5.1 (MataNgKapamilyaLiveTagapagsalaysay | TagasuriNgPaninda | TagabasaNgDokumentoAtTalaan | KapamilyaBayanihanLink)";
@@ -671,9 +672,10 @@ namespace KapamilyaSerenaWindows
         private int _engineModeIndex = 0;
         private readonly string[] _engineModes = new string[]
         {
-            "Open JTalk V4 (日本語 tohokuf01) + Natural/OneCore (英語) + Blessica (タガログ語)",
-            "Open JTalk V2 (日本語 mei) + Natural/OneCore (英語) + Blessica (タガログ語)",
-            "Natural Voice (日本語 Nanami + 英語 + タガログ語 Blessica Neural)",
+            "Kokoro-82M Studio Neural (ja/en/es) + Philippine Austronesian G2P & Studio Neural (tl/ceb) [標準・Default]",
+            "Open JTalk V4 (日本語 tohokuf01) + Natural/OneCore (英語) + Blessica (タガログ語/セブアノ語)",
+            "Open JTalk V2 (日本語 mei) + Natural/OneCore (英語) + Blessica (タガログ語/セブアノ語)",
+            "Natural Voice (日本語 Nanami + 英語 + タガログ語/セブアノ語 Blessica Neural)",
             "Windows OneCore 強制起動 (日本語 + 英語)"
         };
 
@@ -914,7 +916,7 @@ namespace KapamilyaSerenaWindows
 
         private void InitializeComponent()
         {
-            this.Text = "Kapamilya Serena v5.4.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
+            this.Text = "Kapamilya Serena v5.7.0 — Powered by EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind) | Windows 11 / 10 / 8.1";
             this.Size = new Size(840, 855);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 18, 28);
@@ -923,7 +925,7 @@ namespace KapamilyaSerenaWindows
 
             Label lblHeader = new Label
             {
-                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.4.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Ctrl+Alt+K Global Launch)",
+                Text = "🇵🇭🤝🇯🇵 Kapamilya Serena v5.7.0 — EmbeddingGemma 2 & Gemma 4 (Developed by Google DeepMind)\nBayanihan • Magna Carta • Kapamilya — Windows 11 / 10 / 8.1 Full Support (Ctrl+Alt+K Global Launch)",
                 Dock = DockStyle.Top,
                 Height = 68,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -962,7 +964,8 @@ namespace KapamilyaSerenaWindows
                 "🌐 日本語 (JP)",
                 "🌐 English (EN)",
                 "🌐 Tagalog (TL)",
-                "🌐 Español (ES)"
+                "🌐 Español (ES)",
+                "🌐 Cebuano / Bisaya (CEB)"
             });
             string initUiLang = "ja";
             try
@@ -977,7 +980,8 @@ namespace KapamilyaSerenaWindows
                 }
             }
             catch { }
-            cmbUiLang.SelectedIndex = initUiLang == "en" ? 1 : (initUiLang == "tl" ? 2 : (initUiLang == "es" ? 3 : 0));
+            initUiLang = KapamilyaStudioNeuralEngine.DetectDefaultUserLanguage(initUiLang);
+            cmbUiLang.SelectedIndex = initUiLang == "en" ? 1 : (initUiLang == "tl" ? 2 : (initUiLang == "es" ? 3 : (initUiLang == "ceb" ? 4 : 0)));
 
             _lblLastSpoken = new Label
             {
@@ -1349,6 +1353,30 @@ namespace KapamilyaSerenaWindows
                     btnKapamilyaMenu.Text = "🌺 Menú Kapamilya (Muhenkan+K / Insert+K)";
                     if (speakNow) SpeakMultilingual("Idioma cambiado a Español.", interrupt: true);
                 }
+                else if (idx == 4)
+                {
+                    lblEngine.Text = "Mode sa Tingog (Ctrl+Shift+V):";
+                    lblUnicode.Text = "Unicode Multilingual Router (Ctrl+Shift+U):";
+                    lblDialect.Text = "7-Dialect English ug Taglish/Bisaya (Ctrl+Shift+E):";
+                    _chkKeyEcho.Text = "I-enable ang Key Echo ug Detalyadong Katin-awan sa Kanji sa Arrow/IME";
+                    _chkMouseExplore.Text = "I-enable ang Posisyon sa Screen ug AI Katin-awan sa Hulagway";
+                    _chkDeafblindMode.Text = "🦻 Deafblind Tin-aw ug Hinay nga Mode (Ctrl+Shift+D)";
+                    _chkFocusVerbosity.Text = "🎯 Tab Focus: Basaha Tanan (Unchecked = Ngalan, Matang ug Kahimtang lang — Ctrl+Shift+F)";
+                    _chkCtrlAltKAction.Text = "⚡ Ctrl+Alt+K Samtang Nagdagan: I-restart ang Kapamilya Serena (Unchecked = Ipakita ang Main Window)";
+                    btnKanji.Text = "📖 Detalyadong Pagbasa sa Kanji (Ctrl+Shift+K)";
+                    btnSummary.Text = "💡 AI Summary sa Screen (Ctrl+Shift+Space)";
+                    btnImageDesc.Text = "🖼️ AI Katin-awan sa Hulagway (Ctrl+Shift+I)";
+                    btnReadAll.Text = "📜 Basaha ang Tibuok Window (Ctrl+Shift+R)";
+                    btnModeToggle.Text = "🔀 Balhin Browse / Focus Mode (Ctrl+Shift+M)";
+                    btnAutoUpdate.Text = "🔄 Auto-Update gikan sa GitLab (Ctrl+Shift+A)";
+                    btnStatus.Text = "📊 Oras, Baterya ug Kahimtang (Ctrl+Shift+T)";
+                    btnQuit.Text = "🚪 Panamilit ug Isira (Ctrl+Shift+Q)";
+                    btnGemmaKausap.Text = "🧠 Gemma 4 AI Kapamilya Kausap (Ctrl+Shift+G)";
+                    btnElemList.Text = "📋 Listahan sa Elemento (Ctrl+Shift+F7)";
+                    btnNextGenSuite.Text = "🚀 Next-Gen AI Suite (Ctrl+Shift+N)";
+                    btnKapamilyaMenu.Text = "🌺 Kapamilya Menu (Muhenkan+K / Insert+K)";
+                    if (speakNow) SpeakMultilingual("Giusab ang pinulongan ngadto sa Cebuano. Maayong adlaw ug Mabuhi, akong Kapamilya!", interrupt: true);
+                }
                 else
                 {
                     lblEngine.Text = "音声エンジンモード (Ctrl+Shift+V):";
@@ -1434,7 +1462,7 @@ namespace KapamilyaSerenaWindows
 
             _trayIcon = new NotifyIcon
             {
-                Text = "Kapamilya Serena v5.4.0 — Ctrl+Alt+K 起動 / Kapamilya メニュー (無変換+K)",
+                Text = "Kapamilya Serena v5.7.0 — Ctrl+Alt+K 起動 / Kapamilya メニュー (無変換+K)",
                 Icon = SystemIcons.Shield,
                 ContextMenuStrip = trayMenu,
                 Visible = true
@@ -3185,6 +3213,7 @@ namespace KapamilyaSerenaWindows
             if (hasCjk) return "ja";
             if (hasLatin)
             {
+                if (KapamilyaStudioNeuralEngine.IsCebuanoText(text)) return "ceb";
                 if (IsTagalogText(text)) return "tl";
                 if (text.IndexOfAny(new char[] { 'ñ', 'Ñ', '¿', '¡' }) >= 0) return "es";
                 return "en";
@@ -3385,19 +3414,20 @@ namespace KapamilyaSerenaWindows
 
         private void SpeakRaw(string text, string langCode, bool interrupt, bool synchronous)
         {
-            // 1. Tagalog -> Forcibly invoke Microsoft Female Tagalog Voice (fil-PH-BlessicaNeural), with OneCore fallback!
-            if (langCode == "tl")
+            // 1. Tagalog ('tl') & Cebuano ('ceb') -> Route through Custom Philippine Austronesian G2P Engine + Studio Philippine Neural Base (fil-PH-BlessicaNeural / Sherpa-ONNX Studio VITS), with OneCore fallback!
+            if (langCode == "tl" || langCode == "ceb")
             {
                 if (interrupt) StopSpeech();
-                Action speakTl = () =>
+                string g2pText = KapamilyaStudioNeuralEngine.ApplyPhilippineAustronesianG2P(text, langCode);
+                Action speakPh = () =>
                 {
-                    if (!PlayOrSynthesizeNeuralVoice(text, "fil-PH-BlessicaNeural", synchronous))
+                    if (!PlayOrSynthesizeNeuralVoice(g2pText, KapamilyaStudioNeuralEngine.STUDIO_PH_NEURAL_BASE_FEMALE, synchronous))
                     {
-                        SpeakWithOneCoreOrSapi(text, "tl", interrupt, synchronous);
+                        SpeakWithOneCoreOrSapi(g2pText, "tl", interrupt, synchronous);
                     }
                 };
-                if (synchronous) speakTl();
-                else ThreadPool.QueueUserWorkItem(_ => speakTl());
+                if (synchronous) speakPh();
+                else ThreadPool.QueueUserWorkItem(_ => speakPh());
                 return;
             }
 
@@ -5488,7 +5518,11 @@ namespace KapamilyaSerenaWindows
         {
             try
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                KapamilyaStudioNeuralEngine.EnableCloudflareAndGoogleSecurityShield();
+                bool adbSafe;
+                string secStatus = KapamilyaStudioNeuralEngine.VerifyNetworkAndAdbSecurity(out adbSafe);
+                if (!adbSafe) { SpeakMultilingual(secStatus, interrupt: false); }
+                KapamilyaStudioNeuralEngine.VerifyHostViaCloudflareAndGoogleDoH("kapamilya.gitlab.io");
                 if (manualTrigger)
                 {
                     PlayFocusChime(0.5f, 0.4f);
@@ -6678,7 +6712,7 @@ namespace KapamilyaSerenaWindows
 
             Form dlg = new Form
             {
-                Text = "Kapamilya Serena v5.4.0 — 次世代 AI スイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
+                Text = "Kapamilya Serena v5.7.0 — 次世代 AI スイート (EmbeddingGemma 2 + Gemma 4 Dual Core)",
                 Size = new Size(740, 520),
                 StartPosition = FormStartPosition.CenterScreen,
                 BackColor = Color.FromArgb(16, 20, 32),
