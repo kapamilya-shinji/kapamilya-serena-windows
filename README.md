@@ -79,3 +79,7 @@
 
 - **[Download Kapamilya-Serena-Windows-Setup.exe (v5.0.0 Official NSIS Installer with Kapamilya Music)](https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/dist/Kapamilya-Serena-Windows-Setup.exe)**
 - **[Download KapamilyaSerena.exe (Standalone Executable v5.0.0)](https://gitlab.com/kapamilya/kapamilya-serena-windows/-/raw/main/dist/KapamilyaSerena.exe)**
+
+## About the name "Kapamilya"
+
+"Kapamilya" here is the personal brand of Shinji Sakiyama, named for his family (kapamilya = family). This project is not affiliated with ABS-CBN Corporation or any of its services. All Kapamilya-branded software in this repository is authored by Shinji Sakiyama.
